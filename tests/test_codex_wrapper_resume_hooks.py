@@ -321,6 +321,13 @@ def test_non_session_command_still_bypasses_hooks(failures: list[str]) -> None:
     expect(real_argv == ["--help"], f"help: expected passthrough, got {real_argv}", failures)
     expect(cmux_log == [], f"help: expected no cmux calls, got {cmux_log}", failures)
 
+    # Queueing a wake for another thread must not register the sender's pane.
+    queue = ["queue", "--thread", SESSION_ID, "--message", "Check the inbox"]
+    code, real_argv, cmux_log, _, stderr = run_wrapper(socket_state="stale", argv=queue)
+    expect(code == 0, f"queue: wrapper exited {code}: {stderr}", failures)
+    expect(real_argv == queue, f"queue: expected passthrough, got {real_argv}", failures)
+    expect(cmux_log == [], f"queue: expected no cmux calls, got {cmux_log}", failures)
+
 
 def test_subrouter_marker_is_bound_to_current_launch_argv(failures: list[str]) -> None:
     marker = "sr codex resume"

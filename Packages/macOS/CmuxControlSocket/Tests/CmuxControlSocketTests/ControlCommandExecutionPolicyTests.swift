@@ -51,7 +51,7 @@ struct ControlCommandExecutionPolicyTests {
             "agent.restore.admit", "agent.restore.release",
             "agent.message.send", "agent.message.list", "agent.message.claim",
             "agent.message.ack",
-            "agent.message.mark_read", "agent.message.poll", "agent.message.settings",
+            "agent.message.mark_read", "agent.message.poll", "agent.message.settings", "agent.message.peers",
             "browser.download.list", "browser.download.wait", "system.top", "system.memory",
             "workspace.remote.pty_bridge", "workspace.env", "sidebar.custom.reload",
             "sidebar.custom.open",
@@ -90,7 +90,7 @@ struct ControlCommandExecutionPolicyTests {
             "agent.hibernate", "agent.wake",
             "agent.message.send", "agent.message.list", "agent.message.claim",
             "agent.message.ack",
-            "agent.message.mark_read", "agent.message.poll", "agent.message.settings",
+            "agent.message.mark_read", "agent.message.poll", "agent.message.settings", "agent.message.peers",
             // Chief awaits its owner actor and the store's send; never inline on main.
             "chief.open", "chief.send", "chief.status", "chief.conversations",
             "chief.read", "chief.mark_read", "chief.stop", "chief.approve", "chief.answer", "chief.debug",

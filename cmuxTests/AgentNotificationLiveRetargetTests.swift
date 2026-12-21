@@ -2,6 +2,7 @@ import AppKit
 import CmuxAgentJournal
 import CmuxControlSocket
 import CmuxCore
+import CmuxFoundation
 import Testing
 #if canImport(cmux_DEV)
 @testable import cmux_DEV
@@ -175,6 +176,107 @@ extension AgentNotificationRegressionTests {
             return
         }
         #expect(code == "invalid_params")
+    }
+
+    @Test
+    func testClaudePeerCandidatesKeepSessionsFromBothSplitsInOneWorkspace() throws {
+        let fixture = try makeLiveRetargetFixture()
+        defer { fixture.restore() }
+        let workspace = fixture.owningWorkspace
+        let paneID = try #require(workspace.bonsplitController.allPaneIds.first)
+        let second = try #require(workspace.newTerminalSurface(inPane: paneID, focus: false))
+        let sessions = [
+            fixture.panelId: try #require(UUID(uuidString: "abcdef01-1234-4321-9876-123456789abc")),
+            second.id: UUID(),
+        ]
+        for (panelID, sessionID) in sessions {
+            let binding = SurfaceResumeBindingSnapshot(
+                kind: "claude",
+                command: "claude --resume \(sessionID.uuidString.lowercased())",
+                cwd: "/tmp",
+                checkpointId: sessionID.uuidString.lowercased(),
+                source: "agent-hook"
+            )
+            try #require(workspace.setSurfaceResumeBinding(binding, panelId: panelID))
+            workspace.setAgentLifecycle(key: "claude_code", panelId: panelID, lifecycle: .idle)
+        }
+        // The workspace-wide PID key points at only one panel. Both hook
+        // sessions must proceed to independent process-owner verification.
+        _ = workspace.recordAgentPID(key: "claude_code", pid: getpid(), panelId: second.id, refreshPorts: false)
+        let peers = TerminalController.shared.agentMessagePeerCandidates()
+            .filter { $0.recipient.workspaceId == workspace.id }
+
+        #expect(Set(peers.map(\.sessionID)) == Set(sessions.values))
+        #expect(Set(peers.map { $0.recipient.surfaceId }) == Set(sessions.keys))
+
+        // Hook records use lowercase UUIDs. Formatting them again with
+        // UUID.uuidString would miss the owner even for a live session.
+        func observation(_ panel: UUID, _ id: UUID, pid: pid_t) -> LiveAgentSessionOwnerObservation {
+            let session = id.uuidString.lowercased()
+            return LiveAgentSessionOwnerObservation(owner: LiveAgentSessionOwner(
+                kind: "claude",
+                sessionID: session,
+                processID: Int(pid),
+                processIdentity: AgentPIDProcessIdentity(pid: pid, startSeconds: 100, startMicroseconds: 1),
+                workspaceID: workspace.id,
+                surfaceID: panel,
+                observedAt: 100,
+                validationSnapshot: SessionRestorableAgentSnapshot(
+                    kind: .claude, sessionId: session, workingDirectory: "/tmp"
+                ),
+                hermesSessionValidation: .currentHookRecord
+            ))
+        }
+        let first = try #require(sessions[fixture.panelId])
+        let other = try #require(sessions[second.id])
+        let owners = [observation(fixture.panelId, first, pid: 101), observation(second.id, other, pid: 102)]
+        let index = LiveAgentSessionOwnerIndex(observations: owners)
+        let firstPeer = try #require(peers.first { $0.sessionID == first })
+        let secondPeer = try #require(peers.first { $0.sessionID == other })
+        #expect(firstPeer.claudeProcess(in: index)?.pid == 101)
+        #expect(secondPeer.claudeProcess(in: index)?.pid == 102)
+        let duplicate = LiveAgentSessionOwnerIndex(observations: owners + [observation(second.id, first, pid: 103)])
+        #expect(firstPeer.claudeProcess(in: duplicate) == nil)
+    }
+
+    @Test
+    func testAgentPeersExcludeBindingWithoutALiveOwningProcess() async throws {
+        let fixture = try makeLiveRetargetFixture()
+        defer { fixture.restore() }
+        let session = UUID().uuidString.lowercased()
+        let binding = SurfaceResumeBindingSnapshot(
+            kind: "codex",
+            command: "codex resume \(session)",
+            cwd: "/tmp",
+            checkpointId: session,
+            source: "agent-hook",
+            resumeEvidenceProvenance: "tui"
+        )
+        try #require(fixture.owningWorkspace.setSurfaceResumeBinding(binding, panelId: fixture.panelId))
+        fixture.owningWorkspace.setAgentLifecycle(key: "codex", panelId: fixture.panelId, lifecycle: .idle)
+
+        let response = await TerminalController.shared.agentMessageResponse(ControlRequest(
+            id: .string("stale-peer"),
+            method: "agent.message.peers",
+            params: [:]
+        ))
+        let envelope = try #require(JSONSerialization.jsonObject(with: Data(response.utf8)) as? [String: Any])
+        let result = try #require(envelope["result"] as? [String: Any], Comment(rawValue: response))
+        let peers = try #require(result["peers"] as? [[String: Any]])
+        #expect(!peers.contains { $0["session_id"] as? String == session })
+
+        let send = await TerminalController.shared.agentMessageResponse(ControlRequest(
+            id: .string("stale-peer-send"),
+            method: "agent.message.send",
+            params: [
+                "target": .string(fixture.panelId.uuidString),
+                "expected_session_id": .string(session),
+                "body": .string("must stay undelivered"),
+            ]
+        ))
+        let sendEnvelope = try #require(JSONSerialization.jsonObject(with: Data(send.utf8)) as? [String: Any])
+        let error = try #require(sendEnvelope["error"] as? [String: Any], Comment(rawValue: send))
+        #expect(error["code"] as? String == "peer_session_changed")
     }
 
     @Test

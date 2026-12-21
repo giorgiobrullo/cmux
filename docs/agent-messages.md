@@ -14,6 +14,32 @@ cmux agent messages off                # stop messages to this agent
 
 The target can be a workspace or surface id or ref, or a workspace title (exact match first, then a unique prefix). A workspace resolves to the surface running its agent. `--from` defaults to the sending workspace's title.
 
+## Find a local session and ask a question
+
+List the Claude Code and Codex sessions in a checkout and its linked Git worktrees. A separate clone has its own list. Omit `--repo .` to see all matching sessions in this cmux app.
+
+```sh
+cmux agent list --repo .
+cmux agent list --repo . --json
+cmux agent message --session <session-uuid> "Which files are you editing?"
+cmux agent message --reply-to <message-id> "Only the date parser."
+```
+
+The list uses the checkout where the session started. It shows the surface, agent, activity, session UUID, workspace title and directory. JSON also includes `receiving`, which reflects message settings. Activity comes from hooks and may lag. Session discovery requires a live local terminal, matching process and hook evidence, and a unique session binding. A tab title, a saved conversation or an old terminal ID alone cannot establish that match. Unverified, remote, headless and hibernated sessions can be absent.
+
+Use `--session` for one specific agent. cmux checks its binding again at send time. A message addressed this way waits for a hook with that session ID on that surface. If another agent takes over the tab, it cannot claim the message. The hook shows a fixed notice with the message ID. Read the peer’s text as tool output with `cmux agent inbox --id <message-id> --json`. When both agents are verified, `--reply-to` routes back to the original sender’s session. The reply fails if either agent has been replaced or there is no verified return address. Messages sent by title or surface and replies to those messages keep their surface delivery behavior. Use the updated app, CLI and hooks on both ends. Restart older agent sessions when convenient to pick up the hooks.
+
+### Wake an idle Codex
+
+```sh
+cmux agent message --session <codex-session-uuid> --wake "Please review the parser."
+cmux agent message --reply-to <message-id> --wake "The parser looks good."
+```
+
+`--wake` opts into a possible model turn, which can use credits. After cmux queues the message, the sending CLI checks that the same Codex is idle and receiving messages. It runs `codex queue` on the sender's PATH with the exact thread ID and a fixed inbox reminder. The question stays in cmux. Use this with a Codex CLI that supports `queue` and the same Codex home as the recipient. The command never requests `--resume` or types into a terminal.
+
+A reply can wake Codex only when cmux verified the original sender’s session. The JSON field `wake` is separate from the message state. `queued` means Codex accepted the reminder, `skipped` means the wake check did not pass, and `unconfirmed` means the CLI could not confirm queueing. Loaded sessions can take several seconds to pick it up. An interrupted or unloaded thread may process the reminder later. Check the original message and wait for a reply before retrying. Sending the question again can create duplicates.
+
 ## Delivery
 
 A message is in one of four states. It starts `queued`, then becomes `delivered`, then `read`. A queued message whose recipient turns messages off moves to `failed` instead (see [Turning messages off](#turning-messages-off)).
@@ -21,7 +47,7 @@ A message is in one of four states. It starts `queued`, then becomes `delivered`
 | Agent | How a message arrives |
 | --- | --- |
 | Claude Code | A background hook (`asyncRewake`) runs after every session start and stop and checks for messages about every 2 seconds, opening a short connection each time. Headless `claude -p` runs neither wait for nor receive messages. An idle session wakes up with the message as a system reminder. A busy one sees it at its next step. If the human submits a prompt first, the message is attached to that prompt as context. The prompt box, and any draft in it, is never touched. |
-| Codex | Codex hooks can't wake an idle session, so a message waits for Codex's next hook: when the human submits a prompt it is attached as context, and when Codex is about to stop it continues the turn with the message instead. An idle Codex sees it at its next prompt. Headless `codex exec` runs neither receive nor claim messages. Sessions whose cmux hooks come from `cmux hooks codex install` rather than the launch wrapper don't receive messages yet. |
+| Codex | Codex hooks can't wake an idle session, so a message waits for Codex's next hook: when the human submits a prompt it is attached as context, and when Codex is about to stop it continues the turn with the message instead. An idle Codex sees it at its next prompt unless you [request a wake](#wake-an-idle-codex). Headless `codex exec` runs neither receive nor claim messages. Sessions whose cmux hooks come from `cmux hooks codex install` rather than the launch wrapper don't receive messages yet. |
 | Kiro CLI | Kiro CLI V3 sessions with `cmux hooks setup kiro --global` receive messages like Codex: when the human submits a prompt the message is [added to the prompt's context](https://kiro.dev/docs/hooks/types/#prompt-submit), and when Kiro is about to stop it [continues the turn](https://kiro.dev/docs/hooks/types/#agent-stop) with the message instead. Kiro hooks can't wake an idle session, so an idle Kiro sees a message at its next prompt. `kiro-cli chat --no-interactive` runs, and a Kiro started from inside another Kiro session, don't claim them. Sessions with only the `--agent cmux` install, and Kiro CLI 2.x, don't receive messages. |
 
 While the recipient is waiting on a human (a question, permission or plan prompt is open), delivery holds until that prompt is answered.
@@ -67,10 +93,13 @@ Per-agent and per-workspace settings are kept with the messages, so they survive
 
 ## Socket API
 
+Local hooks include `session_id` in poll, claim and acknowledgement requests for session-addressed messages. Older hooks can still receive surface-addressed messages.
+
 | Method | Params | Result |
 | --- | --- | --- |
-| `agent.message.send` | `target` or `reply_to`, `body`, optional `from`, `thread_id`, `sender_surface_id`, `sender_workspace_id` | The stored message, plus `recipient_surface_ref`, `recipient_workspace_ref`, `recipient_workspace_title`, `recipient_has_agent` |
-| `agent.message.list` | optional `surface` (target), `state` (string or array), `limit` | `messages`, newest first |
+| `agent.message.peers` | none, local only | `peers` with local session, workspace, surface, activity, directory and message settings |
+| `agent.message.send` | `target` or `reply_to`, `body`, optional `expected_session_id` for an exact local surface UUID, `from`, `thread_id`, `sender_surface_id`, `sender_workspace_id` | The stored message, plus `recipient_surface_ref`, `recipient_workspace_ref`, `recipient_workspace_title`, `recipient_has_agent` |
+| `agent.message.list` | optional `id` (local), `surface` (target), `state` (string or array), `limit` | `messages`, newest first |
 | `agent.message.claim` | `surface_id`, `via`, optional `mark_delivered_read` and `defer_delivery`; deferred claims also require `poller_key` | `messages` handed over and marked delivered, and the rendered `text`; deferred wakes return a short-lived `lease_id` and leave messages queued until acknowledgement, and a superseded poller gets `status: superseded` |
 | `agent.message.ack` | `surface_id`, `poller_key`, `lease_id`, optional `via` | Acknowledges a rendered deferred wake and marks its leased messages delivered; an expired or unknown lease acknowledges nothing |
 | `agent.message.mark_read` | `ids`, `id` or `surface_id` | `read`: the ids marked read |

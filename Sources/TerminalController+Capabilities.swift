@@ -322,6 +322,7 @@ extension TerminalController {
             "agent.wake",
             "agent.message.send",
             "agent.message.list",
+            "agent.message.peers",
             "agent.message.claim",
             "agent.message.ack",
             "agent.message.mark_read",

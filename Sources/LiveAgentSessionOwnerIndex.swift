@@ -38,6 +38,7 @@ struct LiveAgentSessionOwnerIndex: Sendable {
         kind: String,
         sessionID: String,
         revalidateProcessEvidence: Bool = true,
+        requireUniqueOwner: Bool = false,
         processArgumentsProvider: ((Int) -> CmuxTopProcessArguments?)? = nil,
         processPresenceProvider: ((Int) -> PIDPresence)? = nil,
         processIdentityProvider: (Int) -> AgentPIDProcessIdentity? = {
@@ -73,6 +74,7 @@ struct LiveAgentSessionOwnerIndex: Sendable {
                 )
             }
             : owners
+        guard !requireUniqueOwner || candidates.count == 1 else { return nil }
         return Self.preferredOwner(in: candidates)
     }
 

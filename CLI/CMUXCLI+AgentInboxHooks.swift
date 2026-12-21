@@ -72,17 +72,19 @@ extension CMUXCLI {
                 via: "\(agent).prompt-submit",
                 markDeliveredRead: false,
                 agentPID: nil,
+                sessionID: input["session_id"] as? String,
                 client: client
             )
             print(Self.agentInboxPromptSubmitOutput(text: text))
         case ("codex", "inbox-stop"):
             // Codex Stop: continue the turn with pending messages instead of
-            // going idle. Codex can't be woken once idle.
+            // going idle. An explicit queued wake is a separate turn.
             let text = Self.agentInboxClaim(
                 surfaceId: surfaceId,
                 via: "codex.stop",
                 markDeliveredRead: true,
                 agentPID: nil,
+                sessionID: input["session_id"] as? String,
                 client: client
             )
             print(Self.agentInboxStopOutput(text: text))
@@ -120,6 +122,7 @@ extension CMUXCLI {
         via: String,
         markDeliveredRead: Bool,
         agentPID: Int?,
+        sessionID: String? = nil,
         client: SocketClient
     ) -> String {
         var params: [String: Any] = [
@@ -129,6 +132,9 @@ extension CMUXCLI {
         ]
         if let agentPID {
             params["agent_pid"] = agentPID
+        }
+        if !client.isRelayBacked, let sessionID {
+            params["session_id"] = sessionID
         }
         guard let payload = try? client.sendV2(
             method: "agent.message.claim",

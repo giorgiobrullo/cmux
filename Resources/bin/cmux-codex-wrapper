@@ -435,7 +435,7 @@ codex_known_subcommand() {
     case "$1" in
         exec|e|review|login|logout|mcp|plugin|mcp-server|app-server|\
         remote-control|app|completion|update|doctor|sandbox|debug|apply|a|\
-        resume|archive|delete|unarchive|fork|cloud|exec-server|features|help)
+        resume|queue|archive|delete|unarchive|fork|cloud|exec-server|features|help)
             return 0
             ;;
     esac

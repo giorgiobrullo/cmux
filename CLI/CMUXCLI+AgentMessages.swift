@@ -6,7 +6,8 @@ extension CMUXCLI {
     static var agentMessageHelp: String {
         String(localized: "cli.help.agentMessage", defaultValue: """
         Usage: cmux agent message <target> [--from <name>] [--thread <id>] [--json] [--] <text|->
-               cmux agent message --reply-to <message-id> [--from <name>] [--json] [--] <text|->
+               cmux agent message --session <uuid> [--wake] [--from <name>] [--json] [--] <text|->
+               cmux agent message --reply-to <message-id> [--wake] [--from <name>] [--json] [--] <text|->
 
         Send a message to the agent running in another workspace or surface. cmux
         delivers it through that agent's hooks, never by typing into its terminal,
@@ -17,6 +18,10 @@ extension CMUXCLI {
         workspace title (exact, then a unique prefix). Use - to read the text from
         stdin. --from defaults to the sending workspace's title.
 
+        --session selects one local agent from cmux agent list. Add --wake
+        to request an extra turn from an idle Codex via codex queue. This can
+        use model credits. A queued wake does not confirm delivery.
+
         Examples:
           cmux agent message cmux-remote-status "The relay fix is on main, rebase when free."
           cmux agent message --reply-to 3f2a... "Done, PR is #123."
@@ -25,14 +30,14 @@ extension CMUXCLI {
 
     static var agentInboxHelp: String {
         String(localized: "cli.help.agentInbox", defaultValue: """
-        Usage: cmux agent inbox [--surface <target>] [--state queued|delivered|read|failed] [--limit <n>] [--mark-read] [--json]
+        Usage: cmux agent inbox [--id <uuid>] [--surface <target>] [--state queued|delivered|read|failed] [--limit <n>] [--mark-read] [--json]
 
         List agent messages, newest first. Without --surface, lists messages for
         every surface. --mark-read marks the listed messages read.
         """)
     }
 
-    /// Handles `cmux agent message|inbox|messages`. Returns false for other `agent`
+    /// Handles `cmux agent list|message|inbox|messages`. Returns false for other `agent`
     /// subcommands, which stay aliases of `cmux vm agent`.
     func runAgentMessageCommandIfMatched(
         commandArgs: [String],
@@ -42,6 +47,13 @@ extension CMUXCLI {
         guard let first = commandArgs.first?.lowercased() else { return false }
         let rest = Array(commandArgs.dropFirst())
         switch first {
+        case "list":
+            if Self.agentMessageRequestsHelp(rest) {
+                print(Self.agentListHelp)
+            } else {
+                try runAgentList(rest, client: client, jsonOutput: jsonOutput)
+            }
+            return true
         case "message", "msg":
             if Self.agentMessageRequestsHelp(rest) {
                 print(Self.agentMessageHelp)
@@ -83,6 +95,8 @@ extension CMUXCLI {
         var from: String?
         var thread: String?
         var replyTo: String?
+        var session: UUID?
+        var wake: Bool
         var target: String?
         var body: String
     }
@@ -91,6 +105,8 @@ extension CMUXCLI {
         var from: String?
         var thread: String?
         var replyTo: String?
+        var session: UUID?
+        var wake = false
         var words: [String] = []
         var index = 0
         var pastTerminator = false
@@ -107,6 +123,14 @@ extension CMUXCLI {
             case "--json":
                 // The global flag; read by the caller.
                 continue
+            case "--session":
+                guard session == nil, index < args.count, let id = UUID(uuidString: args[index]) else {
+                    throw CLIError(message: Self.agentMessageHelp)
+                }
+                session = id
+                index += 1
+            case "--wake":
+                wake = true
             case "--from", "--thread", "--reply-to":
                 guard index < args.count else { throw CLIError(message: Self.agentMessageHelp) }
                 let value = args[index]
@@ -120,9 +144,12 @@ extension CMUXCLI {
                 words.append(arg)
             }
         }
-        // A reply goes to the original sender, so every word is text.
+        guard !(session != nil && replyTo != nil), !wake || session != nil || replyTo != nil else {
+            throw CLIError(message: Self.agentMessageHelp)
+        }
+        // Replies and session-addressed messages have no positional target.
         var target: String?
-        if replyTo == nil {
+        if replyTo == nil && session == nil {
             guard !words.isEmpty else { throw CLIError(message: Self.agentMessageHelp) }
             target = words.removeFirst()
         }
@@ -130,6 +157,8 @@ extension CMUXCLI {
             from: from,
             thread: thread,
             replyTo: replyTo,
+            session: session,
+            wake: wake,
             target: target,
             body: words.joined(separator: " ")
         )
@@ -158,7 +187,32 @@ extension CMUXCLI {
         if let surface = env["CMUX_SURFACE_ID"], !surface.isEmpty { params["sender_surface_id"] = surface }
         if let workspace = env["CMUX_WORKSPACE_ID"], !workspace.isEmpty { params["sender_workspace_id"] = workspace }
 
-        let payload = try client.sendV2(method: "agent.message.send", params: params)
+        if let session = parsed.session {
+            let peer = try agentPeer(session: session, client: client)
+            guard !parsed.wake || peer["kind"] as? String == "codex" else {
+                throw CLIError(message: Self.agentMessageHelp)
+            }
+            params["target"] = peer["surface_id"]
+            params["expected_session_id"] = peer["session_id"]
+        }
+        var payload = try client.sendV2(method: "agent.message.send", params: params)
+        if parsed.wake {
+            var outcome = "skipped"
+            // Only a pinned receipt can supply a reply's return address.
+            if !client.isRelayBacked, payload["state"] as? String == "queued",
+               let rawSession = payload["recipient_session_id"] as? String,
+               let session = UUID(uuidString: rawSession),
+               let surface = payload["recipient_surface_id"] as? String,
+               parsed.session == nil || (parsed.session == session && surface == params["target"] as? String) {
+                outcome = requestAgentWake(session: session, surface: surface, client: client)
+            }
+            payload["wake"] = outcome
+            if !jsonOutput {
+                print(String.localizedStringWithFormat(
+                    String(localized: "cli.agentMessage.wake", defaultValue: "Codex wake request: %@"), outcome
+                ))
+            }
+        }
         if jsonOutput {
             print(jsonString(payload))
             return
@@ -185,8 +239,15 @@ extension CMUXCLI {
         let (surface, rem0) = parseOption(args, name: "--surface")
         let (state, rem1) = parseOption(rem0, name: "--state")
         let (limit, rem2) = parseOption(rem1, name: "--limit")
-        let markRead = rem2.contains("--mark-read")
+        let (id, rest) = parseOption(rem2, name: "--id")
+        let markRead = rest.contains("--mark-read")
         var params: [String: Any] = [:]
+        if id != nil || rest.contains("--id") {
+            guard let id, let uuid = UUID(uuidString: id), !client.isRelayBacked else {
+                throw CLIError(message: Self.agentInboxHelp)
+            }
+            params["id"] = uuid.uuidString.lowercased()
+        }
         if let surface { params["surface"] = surface }
         if let state { params["state"] = state }
         if let limit {
@@ -200,6 +261,10 @@ extension CMUXCLI {
         }
         let payload = try client.sendV2(method: "agent.message.list", params: params)
         let messages = payload["messages"] as? [[String: Any]] ?? []
+        if let id = params["id"] as? String, !messages.allSatisfy({ $0["id"] as? String == id }) {
+            // An older server may ignore the selector. Never print or mark unrelated messages.
+            throw CLIError(message: Self.agentInboxHelp)
+        }
         if markRead {
             let ids = messages.compactMap { $0["id"] as? String }
             if !ids.isEmpty {
@@ -244,6 +309,7 @@ extension CMUXCLI {
         client: SocketClient,
         env: [String: String]
     ) -> Never {
+        let sessionID = client.isRelayBacked ? nil : input["session_id"] as? String
         let hookEvent = input["hook_event_name"] as? String
         let isStop = hookEvent == "Stop" || hookEvent == "StopFailure"
         let agentPID = env["CMUX_CLAUDE_PID"].flatMap { Int32($0) }
@@ -257,14 +323,16 @@ extension CMUXCLI {
                 }
                 do {
                     defer { client.close() }
+                    var params: [String: Any] = [
+                        "surface_id": surfaceId,
+                        "poller_key": pollerKey,
+                        "register": !registered,
+                        "mark_delivered_read": !registered && isStop,
+                    ]
+                    params["session_id"] = sessionID
                     let payload = try client.sendV2(
                         method: "agent.message.poll",
-                        params: [
-                            "surface_id": surfaceId,
-                            "poller_key": pollerKey,
-                            "register": !registered,
-                            "mark_delivered_read": !registered && isStop,
-                        ],
+                        params: params,
                         responseTimeout: 5
                     )
                     registered = true
@@ -276,6 +344,7 @@ extension CMUXCLI {
                         let deferred = Self.agentInboxDeferredClaim(
                             surfaceId: surfaceId,
                             via: "claude.wake",
+                            sessionID: sessionID,
                             pollerKey: pollerKey,
                             client: client
                         )
@@ -284,6 +353,7 @@ extension CMUXCLI {
                             if let leaseID = deferred.leaseID {
                                 _ = Self.agentInboxAcknowledge(
                                     surfaceId: surfaceId,
+                                    sessionID: sessionID,
                                     pollerKey: pollerKey,
                                     leaseID: leaseID,
                                     via: "claude.wake",
@@ -311,18 +381,21 @@ extension CMUXCLI {
     private static func agentInboxDeferredClaim(
         surfaceId: String,
         via: String,
+        sessionID: String?,
         pollerKey: String,
         client: SocketClient
     ) -> (text: String, leaseID: String?) {
+        var params: [String: Any] = [
+            "surface_id": surfaceId,
+            "via": via,
+            "mark_delivered_read": false,
+            "defer_delivery": true,
+            "poller_key": pollerKey,
+        ]
+        params["session_id"] = sessionID
         let payload = try? client.sendV2(
             method: "agent.message.claim",
-            params: [
-                "surface_id": surfaceId,
-                "via": via,
-                "mark_delivered_read": false,
-                "defer_delivery": true,
-                "poller_key": pollerKey,
-            ],
+            params: params,
             responseTimeout: 3
         )
         return (
@@ -334,19 +407,22 @@ extension CMUXCLI {
     @discardableResult
     private static func agentInboxAcknowledge(
         surfaceId: String,
+        sessionID: String?,
         pollerKey: String,
         leaseID: String,
         via: String,
         client: SocketClient
     ) -> Bool {
-        (try? client.sendV2(
+        var params: [String: Any] = [
+            "surface_id": surfaceId,
+            "poller_key": pollerKey,
+            "lease_id": leaseID,
+            "via": via,
+        ]
+        params["session_id"] = sessionID
+        return (try? client.sendV2(
             method: "agent.message.ack",
-            params: [
-                "surface_id": surfaceId,
-                "poller_key": pollerKey,
-                "lease_id": leaseID,
-                "via": via,
-            ],
+            params: params,
             responseTimeout: 3
         )) != nil
     }

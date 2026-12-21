@@ -598499,55 +598499,55 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "الاستخدام: cmux agent inbox [--surface <target>] [--state queued|delivered|read|failed] [--limit <n>] [--mark-read] [--json]\n\nيعرض رسائل الوكلاء، الأحدث أولًا. بدون --surface، يعرض الرسائل لكل\nالأسطح. يضع --mark-read علامة مقروءة على الرسائل المعروضة."
+            "value": "الاستخدام: cmux agent inbox [--id <uuid>] [--surface <target>] [--state queued|delivered|read|failed] [--limit <n>] [--mark-read] [--json]\n\nيعرض رسائل الوكلاء، الأحدث أولًا. بدون --surface، يعرض الرسائل لكل\nالأسطح. يضع --mark-read علامة مقروءة على الرسائل المعروضة."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Verwendung: cmux agent inbox [--surface <target>] [--state queued|delivered|read|failed] [--limit <n>] [--mark-read] [--json]\n\nListet Agent-Nachrichten auf, neueste zuerst. Ohne --surface werden Nachrichten für\nalle Oberflächen aufgelistet. --mark-read markiert die aufgelisteten Nachrichten als gelesen."
+            "value": "Verwendung: cmux agent inbox [--id <uuid>] [--surface <target>] [--state queued|delivered|read|failed] [--limit <n>] [--mark-read] [--json]\n\nListet Agent-Nachrichten auf, neueste zuerst. Ohne --surface werden Nachrichten für\nalle Oberflächen aufgelistet. --mark-read markiert die aufgelisteten Nachrichten als gelesen."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Usage: cmux agent inbox [--surface <target>] [--state queued|delivered|read|failed] [--limit <n>] [--mark-read] [--json]\n\nList agent messages, newest first. Without --surface, lists messages for\nevery surface. --mark-read marks the listed messages read."
+            "value": "Usage: cmux agent inbox [--id <uuid>] [--surface <target>] [--state queued|delivered|read|failed] [--limit <n>] [--mark-read] [--json]\n\nList agent messages, newest first. Without --surface, lists messages for\nevery surface. --mark-read marks the listed messages read."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Uso: cmux agent inbox [--surface <target>] [--state queued|delivered|read|failed] [--limit <n>] [--mark-read] [--json]\n\nLista los mensajes de agentes, del más reciente al más antiguo. Sin --surface, lista los mensajes de\ntodas las superficies. --mark-read marca como leídos los mensajes listados."
+            "value": "Uso: cmux agent inbox [--id <uuid>] [--surface <target>] [--state queued|delivered|read|failed] [--limit <n>] [--mark-read] [--json]\n\nLista los mensajes de agentes, del más reciente al más antiguo. Sin --surface, lista los mensajes de\ntodas las superficies. --mark-read marca como leídos los mensajes listados."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Utilisation : cmux agent inbox [--surface <target>] [--state queued|delivered|read|failed] [--limit <n>] [--mark-read] [--json]\n\nListe les messages d'agent, du plus récent au plus ancien. Sans --surface, liste les messages de\ntoutes les surfaces. --mark-read marque les messages listés comme lus."
+            "value": "Utilisation : cmux agent inbox [--id <uuid>] [--surface <target>] [--state queued|delivered|read|failed] [--limit <n>] [--mark-read] [--json]\n\nListe les messages d'agent, du plus récent au plus ancien. Sans --surface, liste les messages de\ntoutes les surfaces. --mark-read marque les messages listés comme lus."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "使い方: cmux agent inbox [--surface <target>] [--state queued|delivered|read|failed] [--limit <n>] [--mark-read] [--json]\n\nエージェントのメッセージを新しい順に一覧表示します。--surface を指定しないと\nすべてのサーフェスのメッセージを表示します。--mark-read は表示したメッセージを既読にします。"
+            "value": "使い方: cmux agent inbox [--id <uuid>] [--surface <target>] [--state queued|delivered|read|failed] [--limit <n>] [--mark-read] [--json]\n\nエージェントのメッセージを新しい順に一覧表示します。--surface を指定しないと\nすべてのサーフェスのメッセージを表示します。--mark-read は表示したメッセージを既読にします。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "사용법: cmux agent inbox [--surface <target>] [--state queued|delivered|read|failed] [--limit <n>] [--mark-read] [--json]\n\n에이전트 메시지를 최신순으로 나열합니다. --surface가 없으면\n모든 표면의 메시지를 나열합니다. --mark-read는 나열된 메시지를 읽음으로 표시합니다."
+            "value": "사용법: cmux agent inbox [--id <uuid>] [--surface <target>] [--state queued|delivered|read|failed] [--limit <n>] [--mark-read] [--json]\n\n에이전트 메시지를 최신순으로 나열합니다. --surface가 없으면\n모든 표면의 메시지를 나열합니다. --mark-read는 나열된 메시지를 읽음으로 표시합니다."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "用法： cmux agent inbox [--surface <target>] [--state queued|delivered|read|failed] [--limit <n>] [--mark-read] [--json]\n\n列出代理消息，最新的在前。未指定 --surface 时，列出\n所有表面的消息。--mark-read 会将列出的消息标记为已读。"
+            "value": "用法： cmux agent inbox [--id <uuid>] [--surface <target>] [--state queued|delivered|read|failed] [--limit <n>] [--mark-read] [--json]\n\n列出代理消息，最新的在前。未指定 --surface 时，列出\n所有表面的消息。--mark-read 会将列出的消息标记为已读。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "用法： cmux agent inbox [--surface <target>] [--state queued|delivered|read|failed] [--limit <n>] [--mark-read] [--json]\n\n列出代理訊息，最新的在前。未指定 --surface 時，列出\n所有表面的訊息。--mark-read 會將列出的訊息標為已讀。"
+            "value": "用法： cmux agent inbox [--id <uuid>] [--surface <target>] [--state queued|delivered|read|failed] [--limit <n>] [--mark-read] [--json]\n\n列出代理訊息，最新的在前。未指定 --surface 時，列出\n所有表面的訊息。--mark-read 會將列出的訊息標為已讀。"
           }
         }
       }
@@ -598558,55 +598558,55 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "الاستخدام: cmux agent message <target> [--from <name>] [--thread <id>] [--json] [--] <text|->\n       cmux agent message --reply-to <message-id> [--from <name>] [--json] [--] <text|->\n\nيرسل رسالة إلى الوكيل الذي يعمل في مساحة عمل أو سطح آخر. يوصلها cmux\nعبر خطافات ذلك الوكيل، ولا يكتبها أبدًا في طرفيته،\nلذا لا يمكن أن تقع داخل موجّه مكتوب نصفه. تستيقظ جلسة Claude Code الخاملة\nلقراءتها، وتقرأها الجلسة المشغولة في خطوتها التالية.\n\n<target> هو معرّف أو مرجع مساحة عمل أو سطح (workspace:2، surface:5)، أو\nعنوان مساحة عمل (مطابقة تامة أولًا، ثم بادئة فريدة). استخدم - لقراءة النص من\nstdin. القيمة الافتراضية لـ --from هي عنوان مساحة العمل المرسِلة.\n\nأمثلة:\n  cmux agent message cmux-remote-status \"The relay fix is on main, rebase when free.\"\n  cmux agent message --reply-to 3f2a... \"Done, PR is #123.\""
+            "value": "الاستخدام: cmux agent message <target> [--from <name>] [--thread <id>] [--json] [--] <text|->\n       cmux agent message --session <uuid> [--wake] [--from <name>] [--json] [--] <text|->\n       cmux agent message --reply-to <message-id> [--wake] [--from <name>] [--json] [--] <text|->\n\nيرسل رسالة إلى الوكيل الذي يعمل في مساحة عمل أو سطح آخر. يوصلها cmux\nعبر خطافات ذلك الوكيل، ولا يكتبها أبدًا في طرفيته،\nلذا لا يمكن أن تقع داخل موجّه مكتوب نصفه. تستيقظ جلسة Claude Code الخاملة\nلقراءتها، وتقرأها الجلسة المشغولة في خطوتها التالية.\n\n<target> هو معرّف أو مرجع مساحة عمل أو سطح (workspace:2، surface:5)، أو\nعنوان مساحة عمل (مطابقة تامة أولًا، ثم بادئة فريدة). استخدم - لقراءة النص من\nstdin. القيمة الافتراضية لـ --from هي عنوان مساحة العمل المرسِلة.\n\n--session يحدّد وكيلًا محليًا من قائمة cmux agent list. أضف --wake\nلطلب دور إضافي من جلسة Codex خاملة عبر codex queue. قد يستهلك ذلك\nرصيد النموذج. إدراج طلب الإيقاظ في قائمة الانتظار لا يؤكد التسليم.\n\nأمثلة:\n  cmux agent message cmux-remote-status \"The relay fix is on main, rebase when free.\"\n  cmux agent message --reply-to 3f2a... \"Done, PR is #123.\""
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Verwendung: cmux agent message <target> [--from <name>] [--thread <id>] [--json] [--] <text|->\n       cmux agent message --reply-to <message-id> [--from <name>] [--json] [--] <text|->\n\nSendet eine Nachricht an den Agenten in einem anderen Workspace oder einer anderen Oberfläche. cmux\nliefert sie über die Hooks dieses Agenten aus, nie durch Tippen in sein Terminal,\ndaher kann sie nicht in einem halb getippten Prompt landen. Eine untätige Claude-Code-Sitzung wacht\nauf, um sie zu lesen; eine beschäftigte liest sie bei ihrem nächsten Schritt.\n\n<target> ist eine Workspace- oder Oberflächen-ID bzw. -Referenz (workspace:2, surface:5) oder ein\nWorkspace-Titel (zuerst exakt, dann ein eindeutiges Präfix). Mit - wird der Text von\nstdin gelesen. --from ist standardmäßig der Titel des sendenden Workspace.\n\nBeispiele:\n  cmux agent message cmux-remote-status \"The relay fix is on main, rebase when free.\"\n  cmux agent message --reply-to 3f2a... \"Done, PR is #123.\""
+            "value": "Verwendung: cmux agent message <target> [--from <name>] [--thread <id>] [--json] [--] <text|->\n       cmux agent message --session <uuid> [--wake] [--from <name>] [--json] [--] <text|->\n       cmux agent message --reply-to <message-id> [--wake] [--from <name>] [--json] [--] <text|->\n\nSendet eine Nachricht an den Agenten in einem anderen Workspace oder einer anderen Oberfläche. cmux\nliefert sie über die Hooks dieses Agenten aus, nie durch Tippen in sein Terminal,\ndaher kann sie nicht in einem halb getippten Prompt landen. Eine untätige Claude-Code-Sitzung wacht\nauf, um sie zu lesen; eine beschäftigte liest sie bei ihrem nächsten Schritt.\n\n<target> ist eine Workspace- oder Oberflächen-ID bzw. -Referenz (workspace:2, surface:5) oder ein\nWorkspace-Titel (zuerst exakt, dann ein eindeutiges Präfix). Mit - wird der Text von\nstdin gelesen. --from ist standardmäßig der Titel des sendenden Workspace.\n\n--session wählt einen lokalen Agenten aus cmux agent list aus. Mit --wake\nfordern Sie über codex queue einen zusätzlichen Durchlauf von einer inaktiven Codex-Sitzung an.\nDas kann Modellguthaben verbrauchen. Die Aufnahme in die Warteschlange bestätigt keine Zustellung.\n\nBeispiele:\n  cmux agent message cmux-remote-status \"The relay fix is on main, rebase when free.\"\n  cmux agent message --reply-to 3f2a... \"Done, PR is #123.\""
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Usage: cmux agent message <target> [--from <name>] [--thread <id>] [--json] [--] <text|->\n       cmux agent message --reply-to <message-id> [--from <name>] [--json] [--] <text|->\n\nSend a message to the agent running in another workspace or surface. cmux\ndelivers it through that agent's hooks, never by typing into its terminal,\nso it cannot land in a half-typed prompt. An idle Claude Code session wakes\nup to read it; a busy one reads it at its next step.\n\n<target> is a workspace or surface id or ref (workspace:2, surface:5), or a\nworkspace title (exact, then a unique prefix). Use - to read the text from\nstdin. --from defaults to the sending workspace's title.\n\nExamples:\n  cmux agent message cmux-remote-status \"The relay fix is on main, rebase when free.\"\n  cmux agent message --reply-to 3f2a... \"Done, PR is #123.\""
+            "value": "Usage: cmux agent message <target> [--from <name>] [--thread <id>] [--json] [--] <text|->\n       cmux agent message --session <uuid> [--wake] [--from <name>] [--json] [--] <text|->\n       cmux agent message --reply-to <message-id> [--wake] [--from <name>] [--json] [--] <text|->\n\nSend a message to the agent running in another workspace or surface. cmux\ndelivers it through that agent's hooks, never by typing into its terminal,\nso it cannot land in a half-typed prompt. An idle Claude Code session wakes\nup to read it; a busy one reads it at its next step.\n\n<target> is a workspace or surface id or ref (workspace:2, surface:5), or a\nworkspace title (exact, then a unique prefix). Use - to read the text from\nstdin. --from defaults to the sending workspace's title.\n\n--session selects one local agent from cmux agent list. Add --wake\nto request an extra turn from an idle Codex via codex queue. This can\nuse model credits. A queued wake does not confirm delivery.\n\nExamples:\n  cmux agent message cmux-remote-status \"The relay fix is on main, rebase when free.\"\n  cmux agent message --reply-to 3f2a... \"Done, PR is #123.\""
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Uso: cmux agent message <target> [--from <name>] [--thread <id>] [--json] [--] <text|->\n       cmux agent message --reply-to <message-id> [--from <name>] [--json] [--] <text|->\n\nEnvía un mensaje al agente que se ejecuta en otro espacio de trabajo o superficie. cmux\nlo entrega a través de los hooks de ese agente, nunca escribiendo en su terminal,\npor lo que no puede acabar en un prompt a medio escribir. Una sesión inactiva de Claude Code se despierta\npara leerlo; una ocupada lo lee en su siguiente paso.\n\n<target> es un ID o referencia de espacio de trabajo o superficie (workspace:2, surface:5), o un\ntítulo de espacio de trabajo (exacto, luego un prefijo único). Usa - para leer el texto desde\nstdin. --from usa por defecto el título del espacio de trabajo que envía.\n\nEjemplos:\n  cmux agent message cmux-remote-status \"The relay fix is on main, rebase when free.\"\n  cmux agent message --reply-to 3f2a... \"Done, PR is #123.\""
+            "value": "Uso: cmux agent message <target> [--from <name>] [--thread <id>] [--json] [--] <text|->\n       cmux agent message --session <uuid> [--wake] [--from <name>] [--json] [--] <text|->\n       cmux agent message --reply-to <message-id> [--wake] [--from <name>] [--json] [--] <text|->\n\nEnvía un mensaje al agente que se ejecuta en otro espacio de trabajo o superficie. cmux\nlo entrega a través de los hooks de ese agente, nunca escribiendo en su terminal,\npor lo que no puede acabar en un prompt a medio escribir. Una sesión inactiva de Claude Code se despierta\npara leerlo; una ocupada lo lee en su siguiente paso.\n\n<target> es un ID o referencia de espacio de trabajo o superficie (workspace:2, surface:5), o un\ntítulo de espacio de trabajo (exacto, luego un prefijo único). Usa - para leer el texto desde\nstdin. --from usa por defecto el título del espacio de trabajo que envía.\n\n--session selecciona un agente local de cmux agent list. Añade --wake\npara solicitar un turno adicional a una sesión inactiva de Codex mediante codex queue.\nEsto puede consumir créditos del modelo. Poner la solicitud en cola no confirma la entrega.\n\nEjemplos:\n  cmux agent message cmux-remote-status \"The relay fix is on main, rebase when free.\"\n  cmux agent message --reply-to 3f2a... \"Done, PR is #123.\""
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Utilisation : cmux agent message <target> [--from <name>] [--thread <id>] [--json] [--] <text|->\n       cmux agent message --reply-to <message-id> [--from <name>] [--json] [--] <text|->\n\nEnvoie un message à l'agent d'un autre espace de travail ou d'une autre surface. cmux\nle remet via les hooks de cet agent, jamais en tapant dans son terminal,\nil ne peut donc pas atterrir dans un prompt à moitié tapé. Une session Claude Code inactive se réveille\npour le lire ; une session occupée le lit à sa prochaine étape.\n\n<target> est un identifiant ou une référence d'espace de travail ou de surface (workspace:2, surface:5), ou un\ntitre d'espace de travail (exact, puis un préfixe unique). Utilisez - pour lire le texte depuis\nstdin. Par défaut, --from vaut le titre de l'espace de travail expéditeur.\n\nExemples :\n  cmux agent message cmux-remote-status \"The relay fix is on main, rebase when free.\"\n  cmux agent message --reply-to 3f2a... \"Done, PR is #123.\""
+            "value": "Utilisation : cmux agent message <target> [--from <name>] [--thread <id>] [--json] [--] <text|->\n       cmux agent message --session <uuid> [--wake] [--from <name>] [--json] [--] <text|->\n       cmux agent message --reply-to <message-id> [--wake] [--from <name>] [--json] [--] <text|->\n\nEnvoie un message à l'agent d'un autre espace de travail ou d'une autre surface. cmux\nle remet via les hooks de cet agent, jamais en tapant dans son terminal,\nil ne peut donc pas atterrir dans un prompt à moitié tapé. Une session Claude Code inactive se réveille\npour le lire ; une session occupée le lit à sa prochaine étape.\n\n<target> est un identifiant ou une référence d'espace de travail ou de surface (workspace:2, surface:5), ou un\ntitre d'espace de travail (exact, puis un préfixe unique). Utilisez - pour lire le texte depuis\nstdin. Par défaut, --from vaut le titre de l'espace de travail expéditeur.\n\n--session sélectionne un agent local dans cmux agent list. Ajoutez --wake\npour demander un tour supplémentaire à une session Codex inactive via codex queue.\nDes crédits du modèle peuvent être utilisés. La mise en file ne confirme pas la remise.\n\nExemples :\n  cmux agent message cmux-remote-status \"The relay fix is on main, rebase when free.\"\n  cmux agent message --reply-to 3f2a... \"Done, PR is #123.\""
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "使い方: cmux agent message <target> [--from <name>] [--thread <id>] [--json] [--] <text|->\n       cmux agent message --reply-to <message-id> [--from <name>] [--json] [--] <text|->\n\n別のワークスペースまたはサーフェスで動いているエージェントにメッセージを送ります。cmux は\nそのエージェントのフック経由で届け、ターミナルに打ち込むことはないので、\n入力途中のプロンプトに紛れ込みません。アイドル中の Claude Code セッションは起きて\n読み、作業中のセッションは次のステップで読みます。\n\n<target> はワークスペースかサーフェスの ID または参照（workspace:2、surface:5）、または\nワークスペースのタイトル（完全一致、次に一意な前方一致）です。- を指定すると\nstdin からテキストを読みます。--from の既定値は送信元ワークスペースのタイトルです。\n\n例:\n  cmux agent message cmux-remote-status \"The relay fix is on main, rebase when free.\"\n  cmux agent message --reply-to 3f2a... \"Done, PR is #123.\""
+            "value": "使い方: cmux agent message <target> [--from <name>] [--thread <id>] [--json] [--] <text|->\n       cmux agent message --session <uuid> [--wake] [--from <name>] [--json] [--] <text|->\n       cmux agent message --reply-to <message-id> [--wake] [--from <name>] [--json] [--] <text|->\n\n別のワークスペースまたはサーフェスで動いているエージェントにメッセージを送ります。cmux は\nそのエージェントのフック経由で届け、ターミナルに打ち込むことはないので、\n入力途中のプロンプトに紛れ込みません。アイドル中の Claude Code セッションは起きて\n読み、作業中のセッションは次のステップで読みます。\n\n<target> はワークスペースかサーフェスの ID または参照（workspace:2、surface:5）、または\nワークスペースのタイトル（完全一致、次に一意な前方一致）です。- を指定すると\nstdin からテキストを読みます。--from の既定値は送信元ワークスペースのタイトルです。\n\n--session は cmux agent list からローカルエージェントを 1 つ選びます。--wake を指定すると\ncodex queue 経由でアイドル中の Codex に追加のターンを要求します。モデルのクレジットを\n消費することがあります。復帰要求をキューに追加しても、配信は確認できません。\n\n例:\n  cmux agent message cmux-remote-status \"The relay fix is on main, rebase when free.\"\n  cmux agent message --reply-to 3f2a... \"Done, PR is #123.\""
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "사용법: cmux agent message <target> [--from <name>] [--thread <id>] [--json] [--] <text|->\n       cmux agent message --reply-to <message-id> [--from <name>] [--json] [--] <text|->\n\n다른 워크스페이스나 표면에서 실행 중인 에이전트에게 메시지를 보냅니다. cmux는\n해당 에이전트의 훅을 통해 전달하며, 절대 터미널에 입력하지 않으므로\n반쯤 입력된 프롬프트에 섞일 수 없습니다. 유휴 상태의 Claude Code 세션은 깨어나서\n읽고, 작업 중인 세션은 다음 단계에서 읽습니다.\n\n<target>은 워크스페이스나 표면의 ID 또는 참조(workspace:2, surface:5), 또는\n워크스페이스 제목(먼저 정확히 일치, 그다음 고유한 접두사)입니다. -를 쓰면\nstdin에서 텍스트를 읽습니다. --from의 기본값은 보내는 워크스페이스의 제목입니다.\n\n예시:\n  cmux agent message cmux-remote-status \"The relay fix is on main, rebase when free.\"\n  cmux agent message --reply-to 3f2a... \"Done, PR is #123.\""
+            "value": "사용법: cmux agent message <target> [--from <name>] [--thread <id>] [--json] [--] <text|->\n       cmux agent message --session <uuid> [--wake] [--from <name>] [--json] [--] <text|->\n       cmux agent message --reply-to <message-id> [--wake] [--from <name>] [--json] [--] <text|->\n\n다른 워크스페이스나 표면에서 실행 중인 에이전트에게 메시지를 보냅니다. cmux는\n해당 에이전트의 훅을 통해 전달하며, 절대 터미널에 입력하지 않으므로\n반쯤 입력된 프롬프트에 섞일 수 없습니다. 유휴 상태의 Claude Code 세션은 깨어나서\n읽고, 작업 중인 세션은 다음 단계에서 읽습니다.\n\n<target>은 워크스페이스나 표면의 ID 또는 참조(workspace:2, surface:5), 또는\n워크스페이스 제목(먼저 정확히 일치, 그다음 고유한 접두사)입니다. -를 쓰면\nstdin에서 텍스트를 읽습니다. --from의 기본값은 보내는 워크스페이스의 제목입니다.\n\n--session은 cmux agent list에서 로컬 에이전트 하나를 선택합니다. --wake를 추가하면\ncodex queue를 통해 유휴 Codex에 추가 작업 턴을 요청합니다. 모델 크레딧이 사용될 수\n있습니다. 깨우기 요청이 대기열에 추가되어도 전달이 확인된 것은 아닙니다.\n\n예시:\n  cmux agent message cmux-remote-status \"The relay fix is on main, rebase when free.\"\n  cmux agent message --reply-to 3f2a... \"Done, PR is #123.\""
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "用法： cmux agent message <target> [--from <name>] [--thread <id>] [--json] [--] <text|->\n       cmux agent message --reply-to <message-id> [--from <name>] [--json] [--] <text|->\n\n向在另一个工作区或表面中运行的代理发送消息。cmux\n通过该代理的 hook 投递消息，绝不会向它的终端输入按键，\n因此消息不会落入输入到一半的提示中。空闲的 Claude Code 会话会醒来\n阅读它；忙碌的会话会在下一步阅读。\n\n<target> 是工作区或表面的 ID 或引用（workspace:2、surface:5），或\n工作区标题（先完全匹配，再找唯一前缀）。使用 - 从\nstdin 读取文本。--from 默认为发送端工作区的标题。\n\n示例：\n  cmux agent message cmux-remote-status \"The relay fix is on main, rebase when free.\"\n  cmux agent message --reply-to 3f2a... \"Done, PR is #123.\""
+            "value": "用法： cmux agent message <target> [--from <name>] [--thread <id>] [--json] [--] <text|->\n       cmux agent message --session <uuid> [--wake] [--from <name>] [--json] [--] <text|->\n       cmux agent message --reply-to <message-id> [--wake] [--from <name>] [--json] [--] <text|->\n\n向在另一个工作区或表面中运行的代理发送消息。cmux\n通过该代理的 hook 投递消息，绝不会向它的终端输入按键，\n因此消息不会落入输入到一半的提示中。空闲的 Claude Code 会话会醒来\n阅读它；忙碌的会话会在下一步阅读。\n\n<target> 是工作区或表面的 ID 或引用（workspace:2、surface:5），或\n工作区标题（先完全匹配，再找唯一前缀）。使用 - 从\nstdin 读取文本。--from 默认为发送端工作区的标题。\n\n--session 从 cmux agent list 中选择一个本地代理。添加 --wake\n可通过 codex queue 请求空闲的 Codex 执行额外一轮操作。这可能消耗模型额度。\n唤醒请求进入队列并不代表消息已送达。\n\n示例：\n  cmux agent message cmux-remote-status \"The relay fix is on main, rebase when free.\"\n  cmux agent message --reply-to 3f2a... \"Done, PR is #123.\""
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "用法： cmux agent message <target> [--from <name>] [--thread <id>] [--json] [--] <text|->\n       cmux agent message --reply-to <message-id> [--from <name>] [--json] [--] <text|->\n\n傳送訊息給在另一個工作區或表面中執行的代理。cmux\n透過該代理的 hook 遞送訊息，絕不會打字到它的終端機，\n因此訊息不會落入打到一半的提示中。閒置的 Claude Code 工作階段會醒來\n閱讀它；忙碌中的工作階段會在下一步閱讀。\n\n<target> 是工作區或表面的 ID 或參照（workspace:2、surface:5），或\n工作區標題（先完全符合，再找唯一前綴）。使用 - 從\nstdin 讀取文字。--from 預設為傳送端工作區的標題。\n\n範例：\n  cmux agent message cmux-remote-status \"The relay fix is on main, rebase when free.\"\n  cmux agent message --reply-to 3f2a... \"Done, PR is #123.\""
+            "value": "用法： cmux agent message <target> [--from <name>] [--thread <id>] [--json] [--] <text|->\n       cmux agent message --session <uuid> [--wake] [--from <name>] [--json] [--] <text|->\n       cmux agent message --reply-to <message-id> [--wake] [--from <name>] [--json] [--] <text|->\n\n傳送訊息給在另一個工作區或表面中執行的代理。cmux\n透過該代理的 hook 遞送訊息，絕不會打字到它的終端機，\n因此訊息不會落入打到一半的提示中。閒置的 Claude Code 工作階段會醒來\n閱讀它；忙碌中的工作階段會在下一步閱讀。\n\n<target> 是工作區或表面的 ID 或參照（workspace:2、surface:5），或\n工作區標題（先完全符合，再找唯一前綴）。使用 - 從\nstdin 讀取文字。--from 預設為傳送端工作區的標題。\n\n--session 從 cmux agent list 中選取一個本機代理。加上 --wake\n可透過 codex queue 要求閒置的 Codex 多執行一輪。這可能消耗模型額度。\n喚醒請求進入佇列並不代表訊息已送達。\n\n範例：\n  cmux agent message cmux-remote-status \"The relay fix is on main, rebase when free.\"\n  cmux agent message --reply-to 3f2a... \"Done, PR is #123.\""
           }
         }
       }
@@ -680574,6 +680574,596 @@
           "stringUnit": {
             "state": "translated",
             "value": "不明なドキュメントのトピック '%@'。トピック一覧は 'cmux docs' で確認してください。"
+          }
+        }
+      }
+    },
+    "cli.agentMessage.wake": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Codex wake request: %@"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "طلب إيقاظ Codex: %@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anfrage zum Aufwecken von Codex: %@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solicitud para reactivar Codex: %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Demande de réveil de Codex : %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Codex の復帰要求: %@"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Codex 깨우기 요청: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Codex 唤醒请求：%@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Codex 喚醒請求：%@"
+          }
+        }
+      }
+    },
+    "cli.agentList.empty": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No matching local agents."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لم يُعثر على وكلاء محليين مطابقين."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine passenden lokalen Agenten gefunden."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se encontraron agentes locales que coincidan."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucun agent local correspondant."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "条件に一致するローカルエージェントはありません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "조건에 맞는 로컬 에이전트가 없습니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有匹配的本地代理。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "沒有符合條件的本機代理。"
+          }
+        }
+      }
+    },
+    "cli.agentList.invalidRepo": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a Git checkout for --repo."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اختر نسخة عمل من مستودع Git لاستخدامها مع --repo."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wählen Sie für --repo ein Git-Arbeitsverzeichnis aus."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elige una copia de trabajo de Git para --repo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choisissez une copie de travail Git pour --repo."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "--repo には Git の作業ディレクトリを指定してください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "--repo에 Git 작업 디렉터리를 지정하세요."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请为 --repo 指定一个 Git 工作目录。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "請為 --repo 指定一個 Git 工作目錄。"
+          }
+        }
+      }
+    },
+    "cli.agentList.notUnique": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No unique local agent matches this session. Run cmux agent list again."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعذّر العثور على وكيل محلي واحد يطابق هذه الجلسة. شغّل cmux agent list مرة أخرى."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieser Sitzung lässt sich kein eindeutiger lokaler Agent zuordnen. Führen Sie cmux agent list erneut aus."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No hay un agente local que coincida de forma única con esta sesión. Vuelve a ejecutar cmux agent list."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucun agent local ne correspond de façon unique à cette session. Exécutez à nouveau cmux agent list."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このセッションに対応するローカルエージェントを一意に特定できません。cmux agent list を再度実行してください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 세션에 해당하는 로컬 에이전트를 하나로 특정할 수 없습니다. cmux agent list를 다시 실행하세요."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法找到与此会话唯一匹配的本地代理。请重新运行 cmux agent list。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "找不到與此工作階段唯一相符的本機代理。請重新執行 cmux agent list。"
+          }
+        }
+      }
+    },
+    "cli.agentList.unavailable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This cmux app did not return a local agent list."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لم يُرجع تطبيق cmux هذا قائمة بالوكلاء المحليين."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diese cmux-App hat keine Liste lokaler Agenten zurückgegeben."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta aplicación de cmux no devolvió una lista de agentes locales."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cette application cmux n’a renvoyé aucune liste d’agents locaux."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この cmux アプリからローカルエージェントの一覧が返されませんでした。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 cmux 앱이 로컬 에이전트 목록을 반환하지 않았습니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此 cmux 应用未返回本地代理列表。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此 cmux 應用程式未傳回本機代理清單。"
+          }
+        }
+      }
+    },
+    "cli.help.agentList": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usage: cmux agent list [--repo <directory>] [--json]\n\nList local Claude Code and Codex sessions known to cmux.\n--repo includes linked Git worktrees. Use . for the current checkout.\nSend a question with cmux agent message --session <uuid> <text>."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الاستخدام: cmux agent list [--repo <المجلد>] [--json]\n\nيعرض جلسات Claude Code وCodex المحلية التي يتعرّف عليها cmux.\nيشمل --repo أشجار عمل Git المرتبطة. استخدم . لنسخة العمل الحالية.\nأرسل سؤالًا باستخدام الأمر cmux agent message --session <uuid> <text>."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verwendung: cmux agent list [--repo <Verzeichnis>] [--json]\n\nListet lokale Claude-Code- und Codex-Sitzungen auf, die cmux kennt.\n--repo schließt verknüpfte Git-Arbeitsbäume ein. Verwenden Sie . für das aktuelle Arbeitsverzeichnis.\nMit cmux agent message --session <uuid> <text> senden Sie eine Frage."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uso: cmux agent list [--repo <directorio>] [--json]\n\nMuestra las sesiones locales de Claude Code y Codex que conoce cmux.\n--repo incluye los árboles de trabajo vinculados de Git. Usa . para la copia de trabajo actual.\nEnvía una pregunta con cmux agent message --session <uuid> <text>."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Utilisation : cmux agent list [--repo <répertoire>] [--json]\n\nListe les sessions locales de Claude Code et Codex connues de cmux.\n--repo inclut les arbres de travail Git liés. Utilisez . pour la copie de travail actuelle.\nEnvoyez une question avec cmux agent message --session <uuid> <text>."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使い方: cmux agent list [--repo <ディレクトリ>] [--json]\n\ncmux が認識しているローカルの Claude Code と Codex のセッションを一覧表示します。\n--repo にはリンクされた Git ワークツリーも含まれます。現在の作業ディレクトリには . を指定します。\n質問を送るには cmux agent message --session <uuid> <text> を使います。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "사용법: cmux agent list [--repo <디렉터리>] [--json]\n\ncmux가 파악한 로컬 Claude Code 및 Codex 세션을 나열합니다.\n--repo는 연결된 Git 작업 트리를 포함합니다. 현재 작업 디렉터리를 지정하려면 .을 사용하세요.\ncmux agent message --session <uuid> <text>로 질문을 보내세요."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用法： cmux agent list [--repo <目录>] [--json]\n\n列出 cmux 已知的本地 Claude Code 和 Codex 会话。\n--repo 包含关联的 Git 工作树。使用 . 表示当前工作目录。\n使用 cmux agent message --session <uuid> <text> 发送问题。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用法： cmux agent list [--repo <目錄>] [--json]\n\n列出 cmux 已知的本機 Claude Code 和 Codex 工作階段。\n--repo 包含已連結的 Git 工作樹。使用 . 代表目前的工作目錄。\n使用 cmux agent message --session <uuid> <text> 傳送問題。"
+          }
+        }
+      }
+    },
+    "cli.help.agents.list": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "agent list [--repo <directory>] [--json]"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "agent list [--repo <المجلد>] [--json]"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "agent list [--repo <Verzeichnis>] [--json]"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "agent list [--repo <directorio>] [--json]"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "agent list [--repo <répertoire>] [--json]"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "agent list [--repo <ディレクトリ>] [--json]"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "agent list [--repo <디렉터리>] [--json]"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "agent list [--repo <目录>] [--json]"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "agent list [--repo <目錄>] [--json]"
+          }
+        }
+      }
+    },
+    "socket.agentMessage.error.invalidSessionTarget": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Session targeting requires a session UUID and an exact surface UUID."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يتطلّب استهداف جلسة معرّف UUID للجلسة ومعرّف UUID مطابقًا للسطح."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Um eine Sitzung auszuwählen, sind die UUID der Sitzung und die genaue UUID der Oberfläche erforderlich."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para seleccionar una sesión, se necesitan su UUID y el UUID exacto de la superficie."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pour cibler une session, indiquez son UUID et l’UUID exact de la surface."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "セッションを指定するには、セッションの UUID と正確なサーフェスの UUID が必要です。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "세션을 지정하려면 세션 UUID와 정확한 표면 UUID가 필요합니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "指定会话需要会话 UUID 和准确的表面 UUID。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "指定工作階段需要工作階段 UUID 和確切的表面 UUID。"
+          }
+        }
+      }
+    },
+    "socket.agentMessage.error.localPeerRequired": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agent peer discovery and session targeting require a local connection from the same user."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يتطلّب اكتشاف الوكلاء واستهداف الجلسات اتصالًا محليًا من المستخدم نفسه."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Für die Agentensuche und die Auswahl einer Sitzung ist eine lokale Verbindung desselben Benutzers erforderlich."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para encontrar agentes y seleccionar sesiones, se requiere una conexión local del mismo usuario."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La découverte d’agents et le ciblage de sessions nécessitent une connexion locale du même utilisateur."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "エージェントの検出とセッションの指定には、同じユーザーによるローカル接続が必要です。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "에이전트 검색과 세션 지정에는 동일한 사용자의 로컬 연결이 필요합니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "发现代理和指定会话需要来自同一用户的本地连接。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "探索代理及指定工作階段需要相同使用者的本機連線。"
+          }
+        }
+      }
+    },
+    "socket.agentMessage.error.peerSessionChanged": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The agent session is no longer uniquely bound to that surface."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لم تعد جلسة الوكيل مرتبطة بهذا السطح ارتباطًا فريدًا."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Agentensitzung ist dieser Oberfläche nicht mehr eindeutig zugeordnet."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La sesión del agente ya no está vinculada de forma única a esa superficie."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La session de l’agent n’est plus associée de façon unique à cette surface."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "エージェントのセッションは、このサーフェスに一意に関連付けられていません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "에이전트 세션이 더 이상 해당 표면에 고유하게 연결되어 있지 않습니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "代理会话已不再与该表面唯一绑定。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "代理工作階段已不再與該表面唯一繫結。"
           }
         }
       }

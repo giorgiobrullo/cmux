@@ -196,8 +196,9 @@ Environment:
 | `shot`, `screenshot` | Screenshot a cmux window or a region of one to a png or a jpeg (`window.screenshot`). Prints the pixel size, the byte count and the output path. `--region` takes the same four window-point numbers as `cmux record --region`, `--caption` draws a caption into the image, and `--quality` applies to jpeg only. Only cmux's own windows are captured, so no Screen Recording permission is involved and this works in a Release build and inside CI. The image is encoded beside the output path and moved into place, so an existing file there is replaced only once there is a complete image to replace it with. Local socket only: `window.screenshot` is not on the `cmux ssh` relay allowlist. |
 | `send` | Send text to a terminal surface as keystrokes (`surface.send_text`). `--paste`, before the text, sends it unchanged through the Cmd+V paste path (`terminal.paste`) instead, like `cmux paste`. Without `--paste`, large multi-line text prints a hint on stderr recommending it. Refuses to type over an agent prompt draft or into an open dialog unless `--force` comes before the text; see [Draft guard](#draft-guard). |
 | `send-key` | Send one key to a terminal surface. Refuses to send into an open agent dialog unless `--force`. |
-| `agent message` | Send a message to the agent in another workspace or surface (`agent.message.send`). Delivered through the recipient's agent hooks, never as keystrokes. `--reply-to <id>` answers a received message; `-` reads the text from stdin. |
-| `agent inbox` | List agent messages newest first (`agent.message.list`); `--mark-read` marks the listed messages read. |
+| `agent list [--repo <directory>]` | List local Claude Code and Codex sessions (`agent.message.peers`). A repository filter includes linked worktrees. |
+| `agent message` | Send a message to the agent in another workspace or surface (`agent.message.send`). Use `--session <uuid>` to target one local session and optionally `--wake` to queue a reminder for idle Codex. Delivered through agent hooks without keystrokes. `--reply-to <id>` answers a received message; `-` reads the text from stdin. |
+| `agent inbox` | List agent messages newest first (`agent.message.list`). Use `--id <uuid>` for one local message. `--mark-read` marks the listed messages read. |
 | `agent messages [on\|off\|status] [<target>] [--workspace]` | Turn agent messages off or on for one surface (default: the caller's) or, with `--workspace`, a whole workspace (`agent.message.settings`). Turning them off refuses new messages to it and fails the ones already queued. The app-wide switch is `agentMessages.enabled`. |
 | `paste` | Paste text from an argument or stdin into a terminal surface through the Cmd+V paste path (`terminal.paste`). The CLI sends the text unchanged; Ghostty brackets it when the program enabled bracketed paste (otherwise newlines become Enter) and replaces unsafe control bytes with spaces. `--submit` presses the agent-aware submit key afterwards. Refuses to paste over an agent prompt draft or into an open dialog unless `--force`. Authenticated remote-workspace relays may use `terminal.paste` only with an exact owned workspace/surface and `submit_key` `none` or `return`; the relay cannot use window/focus fallback selectors or arbitrary submit keys. |
 | `send-panel` | Send text to a terminal surface. Same draft guard and `--force` as `send`. |
@@ -1215,6 +1216,7 @@ the expected text without connecting to a cmux socket.
 - `cmux shot --help` -> `Usage: cmux shot [flags]`
 - `cmux send --help` -> `Usage: cmux send`
 - `cmux send-key --help` -> `Usage: cmux send-key`
+- `cmux agent list --help` -> `Usage: cmux agent list`
 - `cmux agent message --help` -> `Usage: cmux agent message`
 - `cmux agent inbox --help` -> `Usage: cmux agent inbox`
 - `cmux agent messages --help` -> `Usage: cmux agent messages`
