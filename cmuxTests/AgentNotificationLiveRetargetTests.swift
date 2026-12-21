@@ -178,6 +178,35 @@ extension AgentNotificationRegressionTests {
     }
 
     @Test
+    func testClaudePeerCandidatesKeepSessionsFromBothSplitsInOneWorkspace() throws {
+        let fixture = try makeLiveRetargetFixture()
+        defer { fixture.restore() }
+        let workspace = fixture.owningWorkspace
+        let paneID = try #require(workspace.bonsplitController.allPaneIds.first)
+        let second = try #require(workspace.newTerminalSurface(inPane: paneID, focus: false))
+        let sessions = [fixture.panelId: UUID(), second.id: UUID()]
+        for (panelID, sessionID) in sessions {
+            let binding = SurfaceResumeBindingSnapshot(
+                kind: "claude",
+                command: "claude --resume \(sessionID.uuidString.lowercased())",
+                cwd: "/tmp",
+                checkpointId: sessionID.uuidString.lowercased(),
+                source: "agent-hook"
+            )
+            try #require(workspace.setSurfaceResumeBinding(binding, panelId: panelID))
+            workspace.setAgentLifecycle(key: "claude_code", panelId: panelID, lifecycle: .idle)
+        }
+        // The workspace-wide PID key points at only one panel. Both hook
+        // sessions must proceed to independent process-owner verification.
+        _ = workspace.recordAgentPID(key: "claude_code", pid: getpid(), panelId: second.id, refreshPorts: false)
+        let peers = TerminalController.shared.agentMessagePeerCandidates()
+            .filter { $0.recipient.workspaceId == workspace.id }
+
+        #expect(Set(peers.map(\.sessionID)) == Set(sessions.values))
+        #expect(Set(peers.map { $0.recipient.surfaceId }) == Set(sessions.keys))
+    }
+
+    @Test
     func testAgentPeersExcludeBindingWithoutALiveOwningProcess() async throws {
         let fixture = try makeLiveRetargetFixture()
         defer { fixture.restore() }

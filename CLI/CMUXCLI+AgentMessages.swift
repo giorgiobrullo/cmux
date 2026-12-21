@@ -7,7 +7,7 @@ extension CMUXCLI {
         String(localized: "cli.help.agentMessage", defaultValue: """
         Usage: cmux agent message <target> [--from <name>] [--thread <id>] [--json] [--] <text|->
                cmux agent message --session <uuid> [--wake] [--from <name>] [--json] [--] <text|->
-               cmux agent message --reply-to <message-id> [--from <name>] [--json] [--] <text|->
+               cmux agent message --reply-to <message-id> [--wake] [--from <name>] [--json] [--] <text|->
 
         Send a message to the agent running in another workspace or surface. cmux
         delivers it through that agent's hooks, never by typing into its terminal,
@@ -144,7 +144,7 @@ extension CMUXCLI {
                 words.append(arg)
             }
         }
-        guard !(session != nil && replyTo != nil), !wake || session != nil else {
+        guard !(session != nil && replyTo != nil), !wake || session != nil || replyTo != nil else {
             throw CLIError(message: Self.agentMessageHelp)
         }
         // Replies and session-addressed messages have no positional target.
@@ -196,10 +196,14 @@ extension CMUXCLI {
             params["expected_session_id"] = peer["session_id"]
         }
         var payload = try client.sendV2(method: "agent.message.send", params: params)
-        if parsed.wake, let session = parsed.session {
+        if parsed.wake {
             var outcome = "skipped"
-            if let surface = params["target"] as? String, surface == payload["recipient_surface_id"] as? String,
-               payload["state"] as? String == "queued" {
+            // Only a pinned receipt can supply a reply's return address.
+            if !client.isRelayBacked, payload["state"] as? String == "queued",
+               let rawSession = payload["recipient_session_id"] as? String,
+               let session = UUID(uuidString: rawSession),
+               let surface = payload["recipient_surface_id"] as? String,
+               parsed.session == nil || (parsed.session == session && surface == params["target"] as? String) {
                 outcome = requestAgentWake(session: session, surface: surface, client: client)
             }
             payload["wake"] = outcome

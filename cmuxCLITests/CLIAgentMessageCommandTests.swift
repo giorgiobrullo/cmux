@@ -90,12 +90,15 @@ struct CLIAgentMessageCommandTests {
         try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: codex.path)
         var receipt = Self.sendResult()
         receipt["recipient_surface_id"] = Self.peerSurface
-        for (state, exitCode, outcome) in [
-            ("running", "0", "skipped"), ("needs_input", "0", "skipped"),
-            ("idle", "1", "unconfirmed"), ("idle", "0", "queued"),
+        for (state, exitCode, isReply, pinned, outcome) in [
+            ("running", "0", false, true, "skipped"), ("needs_input", "0", false, true, "skipped"),
+            ("idle", "1", false, true, "unconfirmed"), ("idle", "0", false, true, "queued"),
+            ("idle", "0", true, true, "queued"), ("idle", "0", true, false, "skipped"),
         ] {
+            receipt["recipient_session_id"] = pinned ? Self.peerSession : nil
+            let address = isReply ? ["--reply-to", "msg-0"] : ["--session", Self.peerSession]
             let run = try runCLI(
-                arguments: ["agent", "message", "--session", Self.peerSession, "--wake", "--json", "private question"],
+                arguments: ["agent", "message"] + address + ["--wake", "--json", "private question"],
                 extraEnvironment: ["PATH": root.path, "WAKE_LOG": log.path, "WAKE_EXIT": exitCode],
                 responses: ["agent.message.peers": ["peers": [peer("/tmp", state: state)]], "agent.message.send": receipt]
             )

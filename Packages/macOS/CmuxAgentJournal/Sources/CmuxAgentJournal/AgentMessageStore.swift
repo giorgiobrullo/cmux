@@ -179,6 +179,7 @@ public final class AgentMessageStore: @unchecked Sendable {
                 senderName: draft.senderName,
                 senderSurfaceId: draft.senderSurfaceId,
                 senderWorkspaceId: draft.senderWorkspaceId,
+                senderSessionID: draft.senderSessionID,
                 recipientSurfaceId: draft.recipientSurfaceId,
                 recipientWorkspaceId: draft.recipientWorkspaceId,
                 recipientSessionID: draft.recipientSessionID,

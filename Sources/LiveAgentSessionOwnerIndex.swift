@@ -38,6 +38,7 @@ struct LiveAgentSessionOwnerIndex: Sendable {
         kind: String,
         sessionID: String,
         revalidateProcessEvidence: Bool = true,
+        requireUniqueOwner: Bool = false,
         processArgumentsProvider: ((Int) -> CmuxTopProcessArguments?)? = nil,
         processPresenceProvider: ((Int) -> PIDPresence)? = nil,
         processIdentityProvider: (Int) -> AgentPIDProcessIdentity? = {
@@ -73,6 +74,7 @@ struct LiveAgentSessionOwnerIndex: Sendable {
                 )
             }
             : owners
+        guard !requireUniqueOwner || candidates.count == 1 else { return nil }
         return Self.preferredOwner(in: candidates)
     }
 
@@ -149,6 +151,7 @@ extension RestorableAgentSessionIndex {
         kind: String,
         sessionID: String,
         revalidateProcessEvidence: Bool = true,
+        requireUniqueOwner: Bool = false,
         processArgumentsProvider: ((Int) -> CmuxTopProcessArguments?)? = nil,
         processPresenceProvider: ((Int) -> PIDPresence)? = nil,
         processIdentityProvider: (Int) -> AgentPIDProcessIdentity? = {
@@ -160,6 +163,7 @@ extension RestorableAgentSessionIndex {
             kind: kind,
             sessionID: sessionID,
             revalidateProcessEvidence: revalidateProcessEvidence,
+            requireUniqueOwner: requireUniqueOwner,
             processArgumentsProvider: processArgumentsProvider,
             processPresenceProvider: processPresenceProvider,
             processIdentityProvider: processIdentityProvider

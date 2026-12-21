@@ -55,7 +55,7 @@ extension TerminalController {
         let senderWorkspaceId = Self.agentMessageSurfaceUUID(params["sender_workspace_id"])
         let replyTo = Self.agentMessageTrimmed(params["reply_to"])
         let hasRelayProvenance = params[WorkspaceRemoteRelayCommandRewriter.remoteWorkspaceIDKey] != nil
-        let expectedSessionID: UUID?
+        let requestedSessionID: UUID?
         if let rawSessionID = params["expected_session_id"] {
             guard Self.agentMessageHasLocalPeerAccess(params: params) else {
                 return Self.agentMessagePeerAccessDenied()
@@ -63,9 +63,9 @@ extension TerminalController {
             guard let sessionID = Self.agentMessageSurfaceUUID(rawSessionID).flatMap(UUID.init(uuidString:)) else {
                 return Self.agentMessagePeerInvalidTarget()
             }
-            expectedSessionID = sessionID
+            requestedSessionID = sessionID
         } else {
-            expectedSessionID = nil
+            requestedSessionID = nil
         }
         let relayOwnerWorkspaceID = Self.agentMessageSurfaceUUID(
             params[WorkspaceRemoteRelayCommandRewriter.remoteWorkspaceIDKey]
@@ -81,12 +81,16 @@ extension TerminalController {
         }
 
         let targetString: String
+        let expectedSessionID: UUID?
+        let expectedReplySenderID: UUID?
+        let pinnedThreadID: String?
         if let replyTo {
             guard let parent = store.message(id: replyTo),
                   parent.recipientSessionID == nil || Self.agentMessageHasLocalPeerAccess(params: params) else {
                 return .err(code: "not_found", message: Self.agentMessageUnknownIdMessage(replyTo), data: nil)
             }
-            guard let parentSender = parent.senderSurfaceId else {
+            guard let parentSender = parent.senderSurfaceId,
+                  parent.recipientSessionID == nil || parent.senderSessionID != nil else {
                 return .err(
                     code: "invalid_params",
                     message: String(
@@ -96,9 +100,26 @@ extension TerminalController {
                     data: nil
                 )
             }
+            if let parentRecipientSession = parent.recipientSessionID {
+                guard senderSurfaceId == Self.agentMessageSurfaceUUID(parent.recipientSurfaceId),
+                      senderSurfaceId != nil,
+                      requestedSessionID == nil || requestedSessionID == parent.senderSessionID else {
+                    return Self.agentMessagePeerSessionChanged()
+                }
+                expectedSessionID = parent.senderSessionID
+                expectedReplySenderID = parentRecipientSession
+                pinnedThreadID = parent.threadId
+            } else {
+                expectedSessionID = requestedSessionID
+                expectedReplySenderID = nil
+                pinnedThreadID = nil
+            }
             targetString = parentSender
         } else if let target = Self.agentMessageTrimmed(params["target"]) {
             targetString = target
+            expectedSessionID = requestedSessionID
+            expectedReplySenderID = nil
+            pinnedThreadID = nil
         } else {
             return .err(
                 code: "invalid_params",
@@ -110,27 +131,46 @@ extension TerminalController {
             )
         }
 
-        let recipientAndTitle: (AgentMessageRecipient?, String?)
+        let resolved: (recipient: AgentMessageRecipient?, senderTitle: String?, senderPeer: AgentMessagePeer?)
         do {
             let sessionPeer: AgentMessagePeer?
+            let senderPeer: AgentMessagePeer?
             if let expectedSessionID {
                 guard let surfaceID = UUID(uuidString: targetString) else {
                     return Self.agentMessagePeerInvalidTarget()
                 }
-                let peers = try await agentMessageLivePeers(sessionID: expectedSessionID)
+                let senderSurfaceUUID = senderSurfaceId.flatMap(UUID.init(uuidString:))
+                let peers = try await agentMessageLivePeers(
+                    sessionID: expectedSessionID,
+                    senderSurfaceID: senderSurfaceUUID
+                )
                 guard let peer = peers.first(where: { $0.sessionID == expectedSessionID && $0.recipient.surfaceId == surfaceID }) else {
+                    return Self.agentMessagePeerSessionChanged()
+                }
+                let senders = peers.filter { $0.recipient.surfaceId == senderSurfaceUUID }
+                guard senders.count <= 1 else { return Self.agentMessagePeerSessionChanged() }
+                senderPeer = senders.first
+                if let senderPeer, params["sender_workspace_id"] != nil,
+                   senderPeer.recipient.workspaceId.uuidString != senderWorkspaceId {
+                    return Self.agentMessagePeerSessionChanged()
+                }
+                if let expectedReplySenderID, senderPeer?.sessionID != expectedReplySenderID {
                     return Self.agentMessagePeerSessionChanged()
                 }
                 sessionPeer = peer
             } else {
                 sessionPeer = nil
+                senderPeer = nil
             }
-            recipientAndTitle = try await v2MainAsync { () -> (AgentMessageRecipient?, String?) in
+            resolved = try await v2MainAsync {
                 let senderTitle = senderName.trimmingCharacters(in: .whitespaces).isEmpty
                     ? self.agentMessageWorkspaceTitle(surfaceId: senderSurfaceId, workspaceId: senderWorkspaceId)
                     : nil
                 if let sessionPeer {
-                    return (self.agentMessagePeerRecipient(confirming: sessionPeer), senderTitle)
+                    if let senderPeer, self.agentMessagePeerRecipient(confirming: senderPeer) == nil {
+                        return (nil, nil, nil)
+                    }
+                    return (self.agentMessagePeerRecipient(confirming: sessionPeer), senderTitle, senderPeer)
                 }
                 let relaySurfaceIDs: Set<UUID>?
                 if let relayOwnerWorkspaceID, let relayConnectionID {
@@ -142,21 +182,21 @@ extension TerminalController {
                     relaySurfaceIDs = nil
                 }
                 guard !hasRelayProvenance || relaySurfaceIDs != nil else {
-                    return (nil, nil)
+                    return (nil, nil, nil)
                 }
                 return (
                     self.agentMessageResolveRecipient(
                         targetString,
                         allowedSurfaceIDs: relaySurfaceIDs
                     ),
-                    senderTitle
+                    senderTitle,
+                    nil
                 )
             }
         } catch {
             return Self.agentMessageMainHopFailure(error)
         }
-        let (recipient, senderTitle) = recipientAndTitle
-        guard let recipient else {
+        guard let recipient = resolved.recipient else {
             if expectedSessionID != nil { return Self.agentMessagePeerSessionChanged() }
             return .err(
                 code: "not_found",
@@ -169,14 +209,15 @@ extension TerminalController {
         }
 
         let draft = AgentMessageDraft(
-            senderName: senderTitle ?? senderName,
+            senderName: resolved.senderTitle ?? senderName,
             senderSurfaceId: senderSurfaceId,
-            senderWorkspaceId: senderWorkspaceId,
+            senderWorkspaceId: resolved.senderPeer?.recipient.workspaceId.uuidString ?? senderWorkspaceId,
+            senderSessionID: resolved.senderPeer?.sessionID,
             recipientSurfaceId: recipient.surfaceId.uuidString,
             recipientWorkspaceId: recipient.workspaceId.uuidString,
             recipientSessionID: expectedSessionID,
             body: body,
-            threadId: Self.agentMessageTrimmed(params["thread_id"]),
+            threadId: pinnedThreadID ?? Self.agentMessageTrimmed(params["thread_id"]),
             inReplyTo: replyTo
         )
         do {

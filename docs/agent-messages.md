@@ -27,17 +27,18 @@ cmux agent message --reply-to <message-id> "Only the date parser."
 
 The list uses the checkout where the session started. It shows the surface, agent, activity, session UUID, workspace title and directory. JSON also includes `receiving`, which reflects message settings. Activity comes from hooks and may lag. Session discovery requires a live local terminal, matching process and hook evidence, and a unique session binding. A tab title, a saved conversation or an old terminal ID alone cannot establish that match. Unverified, remote, headless and hibernated sessions can be absent.
 
-Use `--session` for one specific agent. cmux checks its binding again at send time. A message addressed this way waits for a hook with that session ID on that surface. If another agent takes over the tab, it cannot claim the message. The hook shows a fixed notice with the message ID. Read the peer’s text as tool output with `cmux agent inbox --id <message-id> --json`. Ordinary title, surface and reply addresses keep their surface delivery behavior. Use the updated app, CLI and hooks on both ends. Restart older agent sessions when convenient to pick up the hooks.
+Use `--session` for one specific agent. cmux checks its binding again at send time. A message addressed this way waits for a hook with that session ID on that surface. If another agent takes over the tab, it cannot claim the message. The hook shows a fixed notice with the message ID. Read the peer’s text as tool output with `cmux agent inbox --id <message-id> --json`. When both agents are verified, `--reply-to` routes back to the original sender’s session. The reply fails if either agent has been replaced or there is no verified return address. Messages sent by title or surface and replies to those messages keep their surface delivery behavior. Use the updated app, CLI and hooks on both ends. Restart older agent sessions when convenient to pick up the hooks.
 
 ### Wake an idle Codex
 
 ```sh
 cmux agent message --session <codex-session-uuid> --wake "Please review the parser."
+cmux agent message --reply-to <message-id> --wake "The parser looks good."
 ```
 
 `--wake` opts into a possible model turn, which can use credits. After cmux queues the message, the sending CLI checks that the same Codex is idle and receiving messages. It runs `codex queue` on the sender's PATH with the exact thread ID and a fixed inbox reminder. The question stays in cmux. Use this with a Codex CLI that supports `queue` and the same Codex home as the recipient. The command never requests `--resume` or types into a terminal.
 
-The JSON field `wake` is separate from the message state. `queued` means Codex accepted the reminder, `skipped` means the wake check did not pass, and `unconfirmed` means the CLI could not confirm queueing. Loaded sessions can take several seconds to pick it up. An interrupted or unloaded thread may process the reminder later. Check the original message and wait for a reply before retrying. Sending the question again can create duplicates.
+A reply can wake Codex only when cmux verified the original sender’s session. The JSON field `wake` is separate from the message state. `queued` means Codex accepted the reminder, `skipped` means the wake check did not pass, and `unconfirmed` means the CLI could not confirm queueing. Loaded sessions can take several seconds to pick it up. An interrupted or unloaded thread may process the reminder later. Check the original message and wait for a reply before retrying. Sending the question again can create duplicates.
 
 ## Delivery
 

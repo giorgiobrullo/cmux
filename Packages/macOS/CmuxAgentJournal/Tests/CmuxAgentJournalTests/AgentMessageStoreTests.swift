@@ -85,6 +85,8 @@ struct AgentMessageStoreTests {
         let notice = [pinned].agentPromptText
         #expect(notice.contains("cmux agent inbox --id \(pinned.id) --json"))
         #expect(!notice.contains(pinned.body))
+        #expect(!notice.contains("--reply-to"))
+        #expect(reopened.message(id: old.id)?.senderSessionID == nil)
         #expect(reopened.message(id: old.id)?.recipientSessionID == nil)
         #expect(reopened.message(id: pinned.id)?.recipientSessionID == sessionID)
         #expect(reopened.messages(limit: 1, includeSessionPinned: false).map(\.id) == [old.id])
@@ -107,6 +109,31 @@ struct AgentMessageStoreTests {
             recipientSurfaceId: "surface-b",
             sessionID: sessionID
         ).map(\.id) == [pinned.id])
+    }
+
+    @Test("Verified return sessions survive reopening and render a threaded reply command")
+    func senderSessionPinSurvivesReopening() throws {
+        let url = temporaryFileURL()
+        defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+        let senderSessionID = UUID()
+        let recipientSessionID = UUID()
+        let first = try AgentMessageStore(fileURL: url).append(AgentMessageDraft(
+            senderName: "sender",
+            senderSurfaceId: "surface-a",
+            senderSessionID: senderSessionID,
+            recipientSurfaceId: "surface-b",
+            recipientSessionID: recipientSessionID,
+            body: "text stays available through the inbox"
+        ))
+        let reopened = AgentMessageStore(fileURL: url)
+        let delivered = try #require(reopened.claimQueued(
+            recipientSurfaceId: "surface-b", via: "prompt", sessionID: recipientSessionID
+        ).first)
+        #expect(delivered.senderSessionID == senderSessionID)
+        #expect(delivered.recipientSessionID == recipientSessionID)
+        let notice = [delivered].agentPromptText
+        #expect(notice.contains("cmux agent message --reply-to \(first.id)"))
+        #expect(!notice.contains(first.body))
     }
 
     @Test("Only the reserved surface, poller and session can acknowledge a deferred message")

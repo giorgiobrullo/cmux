@@ -251,6 +251,58 @@ struct AgentMessageHookClaimTests {
         #expect(messages.compactMap { $0["id"] as? String } == [pinned.id])
     }
 
+    @Test
+    func pinnedMessageFromAnOrdinaryTerminalHasNoSessionReplyRoute() async throws {
+        let senderSurface = UUID().uuidString
+        let recipientSurface = UUID().uuidString
+        let parent = try AgentMessageCenter.store.append(AgentMessageDraft(
+            senderName: "terminal",
+            senderSurfaceId: senderSurface,
+            recipientSurfaceId: recipientSurface,
+            recipientSessionID: UUID(),
+            body: "No verified return peer"
+        ))
+        let response = await TerminalController.shared.agentMessageResponse(ControlRequest(
+            id: .string("reply-to-terminal"),
+            method: "agent.message.send",
+            params: [
+                "reply_to": .string(parent.id),
+                "sender_surface_id": .string(recipientSurface),
+                "body": .string("must not fall back to a surface-only response"),
+            ]
+        ))
+        #expect(try decodeErrorCode(response) == "invalid_params")
+        #expect(AgentMessageCenter.store.messages(surfaceId: senderSurface).map(\.id) == [parent.id])
+    }
+
+    @Test(arguments: [false, true])
+    func pinnedReplyRequiresBothSessionsToStillAddressTheOriginalSurfaces(wrongReplySurface: Bool) async throws {
+        let originalSender = UUID().uuidString
+        let originalRecipient = UUID().uuidString
+        let senderSession = UUID()
+        let recipientSession = UUID()
+        let parent = try AgentMessageCenter.store.append(AgentMessageDraft(
+            senderName: "original sender",
+            senderSurfaceId: originalSender,
+            senderSessionID: senderSession,
+            recipientSurfaceId: originalRecipient,
+            recipientSessionID: recipientSession,
+            body: "question from a departed session"
+        ))
+        let response = await TerminalController.shared.agentMessageResponse(ControlRequest(
+            id: .string("reply-after-session-departure"),
+            method: "agent.message.send",
+            params: [
+                "reply_to": .string(parent.id),
+                "sender_surface_id": .string(wrongReplySurface ? UUID().uuidString : originalRecipient),
+                "sender_session_id": .string(recipientSession.uuidString),
+                "body": .string("this must not be sent"),
+            ]
+        ))
+        #expect(try decodeErrorCode(response) == "peer_session_changed")
+        #expect(AgentMessageCenter.store.messages(surfaceId: originalSender).map(\.id) == [parent.id])
+    }
+
     private func appendMessage(to surfaceID: UUID, body: String) throws -> AgentMessage {
         try AgentMessageCenter.store.append(AgentMessageDraft(
             senderName: "test",

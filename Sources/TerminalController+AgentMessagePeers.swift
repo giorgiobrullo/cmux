@@ -11,7 +11,9 @@ struct AgentMessagePeer: Sendable {
     let sessionID: UUID
     let cwd: String
     let lifecycle: AgentHibernationLifecycleState
-    let process: AgentPIDProcessIdentity
+    /// Claude has no pane-scoped PID registry. Its process is set only
+    /// after the session index and controlling terminal agree.
+    var process: AgentPIDProcessIdentity?
 
     var payload: [String: Any] {
         let state: String = switch lifecycle {
@@ -89,42 +91,55 @@ extension TerminalController {
         guard matches.count == 1, let current = matches.first,
               current.recipient.surfaceId == peer.recipient.surfaceId,
               current.recipient.workspaceId == peer.recipient.workspaceId,
-              current.kind == peer.kind, current.process == peer.process else { return nil }
+              current.kind == peer.kind,
+              peer.kind == "claude" || current.process == peer.process else { return nil }
         return current.recipient
     }
 
-    nonisolated func agentMessageLivePeers(sessionID: UUID? = nil) async throws -> [AgentMessagePeer] {
+    nonisolated func agentMessageLivePeers(
+        sessionID: UUID? = nil,
+        senderSurfaceID: UUID? = nil
+    ) async throws -> [AgentMessagePeer] {
         let candidates = try await v2MainAsync {
-            self.agentMessagePeerCandidates().filter { sessionID == nil || $0.sessionID == sessionID }
+            self.agentMessagePeerCandidates().filter {
+                sessionID == nil || $0.sessionID == sessionID || $0.recipient.surfaceId == senderSurfaceID
+            }
         }
         guard !candidates.isEmpty else { return [] }
-        // Claude's PID record identifies a pane, not a session. Bind it to the
-        // exact live hook session through the shared ownership index.
+        // Claude records one PID key per workspace. Use its exact session
+        // owner instead so separate Claude splits in that workspace can be
+        // verified independently.
         let claudeIndex = candidates.contains { $0.kind == "claude" }
             ? await SharedLiveAgentIndex.shared.indexRefreshingNow() : nil
-        let observations = candidates.compactMap { candidate -> (AgentMessagePeer, AgentDeliveryProcessEvidence)? in
+        let observations = candidates.compactMap { candidate
+            -> (AgentMessagePeer, AgentPIDProcessIdentity, AgentDeliveryProcessEvidence)? in
+            let identity: AgentPIDProcessIdentity
             if candidate.kind == "claude" {
                 guard let owner = claudeIndex?.liveSessionOwner(
                     kind: "claude",
                     sessionID: candidate.sessionID.uuidString,
-                    revalidateProcessEvidence: false
+                    revalidateProcessEvidence: false,
+                    requireUniqueOwner: true
                 ),
-                owner.surfaceID == candidate.recipient.surfaceId,
-                owner.processIdentity == candidate.process else { return nil }
+                owner.surfaceID == candidate.recipient.surfaceId else { return nil }
+                identity = owner.processIdentity
+            } else {
+                guard let process = candidate.process else { return nil }
+                identity = process
             }
-            let evidence = agentDeliveryProcessEvidence(pid: candidate.process.pid, resolution: .controllingTTY)
+            let evidence = agentDeliveryProcessEvidence(pid: identity.pid, resolution: .controllingTTY)
             guard evidence.ttyDevice != nil,
                   let process = evidence.scopeCacheKey,
-                  process.startSeconds == candidate.process.startSeconds,
-                  process.startMicroseconds == candidate.process.startMicroseconds else { return nil }
-            return (candidate, evidence)
+                  process.startSeconds == identity.startSeconds,
+                  process.startMicroseconds == identity.startMicroseconds else { return nil }
+            return (candidate, identity, evidence)
         }
         // Snapshot the pane and hook state again after the PID and scope
         // probes on the socket worker. Ownership can change during the probes.
         let verified: [AgentMessagePeer] = try await v2MainAsync {
             guard let app = AppDelegate.shared else { return [] }
             let current = Dictionary(grouping: self.agentMessagePeerCandidates(), by: { $0.sessionID })
-            return observations.compactMap { candidate, evidence in
+            return observations.compactMap { candidate, identity, evidence in
                 guard let peers = current[candidate.sessionID], peers.count == 1,
                       let peer = peers.first,
                       peer.recipient.surfaceId == candidate.recipient.surfaceId,
@@ -133,16 +148,21 @@ extension TerminalController {
                       let target = app.liveAgentDeliveryTarget(for: evidence, resolution: .controllingTTY),
                       target.surfaceId == peer.recipient.surfaceId,
                       target.workspaceId == peer.recipient.workspaceId else { return nil }
-                return peer
+                var verified = peer
+                verified.process = identity
+                return verified
             }.sorted { $0.sessionID.uuidString < $1.sessionID.uuidString }
         }
         // A pane lookup may have waited for the main actor. Recheck that its
         // process did not exit or change generation while capture was pending.
-        return verified.filter { AgentPIDProcessIdentity(pid: $0.process.pid) == $0.process }
+        return verified.filter { peer in
+            guard let process = peer.process else { return false }
+            return AgentPIDProcessIdentity(pid: process.pid) == process
+        }
     }
 
     @MainActor
-    private func agentMessagePeerCandidates() -> [AgentMessagePeer] {
+    func agentMessagePeerCandidates() -> [AgentMessagePeer] {
         guard let app = AppDelegate.shared else { return [] }
         return app.agentDeliveryTabManagers().flatMap { manager in
             manager.tabs.flatMap { workspace -> [AgentMessagePeer] in
@@ -159,12 +179,20 @@ extension TerminalController {
                           let sessionID = UUID(uuidString: rawSessionID),
                           let cwd = binding.cwd, cwd.hasPrefix("/") else { return nil }
                     let statusKey = kind == "claude" ? "claude_code" : "codex"
-                    let pidKey = kind == "claude" ? statusKey : "\(statusKey).\(rawSessionID)"
-                    guard let lifecycle = workspace.agentLifecycleStatesByPanelId[surfaceID]?[statusKey],
-                          workspace.agentPIDPanelIdsByKey[pidKey] == surfaceID,
-                          let pid = workspace.agentPIDs[pidKey], pid > 0,
-                          let process = workspace.agentPIDProcessIdentitiesByKey[pidKey],
-                          process.pid == pid else { return nil }
+                    guard let lifecycle = workspace.agentLifecycleStatesByPanelId[surfaceID]?[statusKey] else {
+                        return nil
+                    }
+                    let process: AgentPIDProcessIdentity?
+                    if kind == "codex" {
+                        let pidKey = "\(statusKey).\(rawSessionID)"
+                        guard workspace.agentPIDPanelIdsByKey[pidKey] == surfaceID,
+                              let pid = workspace.agentPIDs[pidKey], pid > 0,
+                              let recorded = workspace.agentPIDProcessIdentitiesByKey[pidKey],
+                              recorded.pid == pid else { return nil }
+                        process = recorded
+                    } else {
+                        process = nil
+                    }
                     return AgentMessagePeer(
                         recipient: self.agentMessageRecipient(workspace: workspace, surfaceId: surfaceID),
                         kind: kind,

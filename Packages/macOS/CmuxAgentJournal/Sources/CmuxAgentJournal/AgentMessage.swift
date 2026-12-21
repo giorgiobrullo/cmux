@@ -46,6 +46,8 @@ public struct AgentMessage: Codable, Sendable, Equatable, Identifiable {
     public let senderName: String
     public let senderSurfaceId: String?
     public let senderWorkspaceId: String?
+    /// A verified reply address for a message sent to a specific session.
+    public let senderSessionID: UUID?
     public let recipientSurfaceId: String
     public let recipientWorkspaceId: String?
     /// A specific native agent session authorized to claim this message from the surface.
@@ -68,6 +70,7 @@ public struct AgentMessage: Codable, Sendable, Equatable, Identifiable {
         senderName: String,
         senderSurfaceId: String?,
         senderWorkspaceId: String?,
+        senderSessionID: UUID? = nil,
         recipientSurfaceId: String,
         recipientWorkspaceId: String?,
         recipientSessionID: UUID? = nil,
@@ -85,6 +88,7 @@ public struct AgentMessage: Codable, Sendable, Equatable, Identifiable {
         self.senderName = senderName
         self.senderSurfaceId = senderSurfaceId
         self.senderWorkspaceId = senderWorkspaceId
+        self.senderSessionID = senderSessionID
         self.recipientSurfaceId = recipientSurfaceId
         self.recipientWorkspaceId = recipientWorkspaceId
         self.recipientSessionID = recipientSessionID
@@ -110,6 +114,8 @@ public struct AgentMessageDraft: Sendable, Equatable {
     public var senderName: String
     public var senderSurfaceId: String?
     public var senderWorkspaceId: String?
+    /// The sender session the host resolved from current terminal ownership.
+    public var senderSessionID: UUID?
     public var recipientSurfaceId: String
     public var recipientWorkspaceId: String?
     /// Optional native session to which delivery is restricted.
@@ -122,6 +128,7 @@ public struct AgentMessageDraft: Sendable, Equatable {
         senderName: String,
         senderSurfaceId: String? = nil,
         senderWorkspaceId: String? = nil,
+        senderSessionID: UUID? = nil,
         recipientSurfaceId: String,
         recipientWorkspaceId: String? = nil,
         recipientSessionID: UUID? = nil,
@@ -132,6 +139,7 @@ public struct AgentMessageDraft: Sendable, Equatable {
         self.senderName = senderName
         self.senderSurfaceId = senderSurfaceId
         self.senderWorkspaceId = senderWorkspaceId
+        self.senderSessionID = senderSessionID
         self.recipientSurfaceId = recipientSurfaceId
         self.recipientWorkspaceId = recipientWorkspaceId
         self.recipientSessionID = recipientSessionID
