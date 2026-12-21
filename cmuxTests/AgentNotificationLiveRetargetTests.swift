@@ -2,6 +2,7 @@ import AppKit
 import CmuxAgentJournal
 import CmuxControlSocket
 import CmuxCore
+import CmuxFoundation
 import Testing
 #if canImport(cmux_DEV)
 @testable import cmux_DEV
@@ -184,7 +185,10 @@ extension AgentNotificationRegressionTests {
         let workspace = fixture.owningWorkspace
         let paneID = try #require(workspace.bonsplitController.allPaneIds.first)
         let second = try #require(workspace.newTerminalSurface(inPane: paneID, focus: false))
-        let sessions = [fixture.panelId: UUID(), second.id: UUID()]
+        let sessions = [
+            fixture.panelId: try #require(UUID(uuidString: "abcdef01-1234-4321-9876-123456789abc")),
+            second.id: UUID(),
+        ]
         for (panelID, sessionID) in sessions {
             let binding = SurfaceResumeBindingSnapshot(
                 kind: "claude",
@@ -204,6 +208,35 @@ extension AgentNotificationRegressionTests {
 
         #expect(Set(peers.map(\.sessionID)) == Set(sessions.values))
         #expect(Set(peers.map { $0.recipient.surfaceId }) == Set(sessions.keys))
+
+        // Hook records use lowercase UUIDs. Formatting them again with
+        // UUID.uuidString would miss the owner even for a live session.
+        func observation(_ panel: UUID, _ id: UUID, pid: pid_t) -> LiveAgentSessionOwnerObservation {
+            let session = id.uuidString.lowercased()
+            return LiveAgentSessionOwnerObservation(owner: LiveAgentSessionOwner(
+                kind: "claude",
+                sessionID: session,
+                processID: Int(pid),
+                processIdentity: AgentPIDProcessIdentity(pid: pid, startSeconds: 100, startMicroseconds: 1),
+                workspaceID: workspace.id,
+                surfaceID: panel,
+                observedAt: 100,
+                validationSnapshot: SessionRestorableAgentSnapshot(
+                    kind: .claude, sessionId: session, workingDirectory: "/tmp"
+                ),
+                hermesSessionValidation: .currentHookRecord
+            ))
+        }
+        let first = try #require(sessions[fixture.panelId])
+        let other = try #require(sessions[second.id])
+        let owners = [observation(fixture.panelId, first, pid: 101), observation(second.id, other, pid: 102)]
+        let index = LiveAgentSessionOwnerIndex(observations: owners)
+        let firstPeer = try #require(peers.first { $0.sessionID == first })
+        let secondPeer = try #require(peers.first { $0.sessionID == other })
+        #expect(firstPeer.claudeProcess(in: index)?.pid == 101)
+        #expect(secondPeer.claudeProcess(in: index)?.pid == 102)
+        let duplicate = LiveAgentSessionOwnerIndex(observations: owners + [observation(second.id, first, pid: 103)])
+        #expect(firstPeer.claudeProcess(in: duplicate) == nil)
     }
 
     @Test

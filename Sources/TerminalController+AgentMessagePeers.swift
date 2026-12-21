@@ -9,11 +9,23 @@ struct AgentMessagePeer: Sendable {
     let recipient: AgentMessageRecipient
     let kind: String
     let sessionID: UUID
+    // Claude indexes hook records by their original, case-sensitive text.
+    let hookSessionID: String
     let cwd: String
     let lifecycle: AgentHibernationLifecycleState
     /// Claude has no pane-scoped PID registry. Its process is set only
     /// after the session index and controlling terminal agree.
     var process: AgentPIDProcessIdentity?
+
+    func claudeProcess(in index: LiveAgentSessionOwnerIndex) -> AgentPIDProcessIdentity? {
+        guard let owner = index.owner(
+            kind: "claude",
+            sessionID: hookSessionID,
+            revalidateProcessEvidence: false,
+            requireUniqueOwner: true
+        ), owner.surfaceID == recipient.surfaceId else { return nil }
+        return owner.processIdentity
+    }
 
     var payload: [String: Any] {
         let state: String = switch lifecycle {
@@ -115,14 +127,9 @@ extension TerminalController {
             -> (AgentMessagePeer, AgentPIDProcessIdentity, AgentDeliveryProcessEvidence)? in
             let identity: AgentPIDProcessIdentity
             if candidate.kind == "claude" {
-                guard let owner = claudeIndex?.liveSessionOwner(
-                    kind: "claude",
-                    sessionID: candidate.sessionID.uuidString,
-                    revalidateProcessEvidence: false,
-                    requireUniqueOwner: true
-                ),
-                owner.surfaceID == candidate.recipient.surfaceId else { return nil }
-                identity = owner.processIdentity
+                guard let claudeIndex,
+                      let process = candidate.claudeProcess(in: claudeIndex.liveSessionOwners) else { return nil }
+                identity = process
             } else {
                 guard let process = candidate.process else { return nil }
                 identity = process
@@ -197,6 +204,7 @@ extension TerminalController {
                         recipient: self.agentMessageRecipient(workspace: workspace, surfaceId: surfaceID),
                         kind: kind,
                         sessionID: sessionID,
+                        hookSessionID: rawSessionID,
                         cwd: cwd,
                         lifecycle: lifecycle,
                         process: process
