@@ -11,6 +11,121 @@ struct CLIAgentMessageCommandTests {
     static let callerSurfaceID = "22222222-2222-2222-2222-222222222222"
     static let timeout: TimeInterval = 60
 
+    private static let peerSession = "abcde123-1234-1234-1234-123456789012"
+    private static let peerSurface = "bbbbbbbb-1111-2222-3333-444444444444"
+
+    private func peer(_ cwd: String, state: String = "idle") -> [String: Any] {
+        ["session_id": Self.peerSession, "surface_id": Self.peerSurface,
+         "kind": "codex", "state": state, "receiving": true, "cwd": cwd]
+    }
+
+    @Test func listIncludesLinkedWorktreesAndExcludesOtherRepositories() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let repo = root.appendingPathComponent("main repo").path
+        let worktree = root.appendingPathComponent("linked").path
+        let other = root.appendingPathComponent("other").path
+        for args in [
+            ["init", "-q", repo], ["init", "-q", other],
+            ["-C", repo, "-c", "user.name=Test", "-c", "user.email=test@example.com",
+             "commit", "-q", "--allow-empty", "-m", "initial"],
+            ["-C", repo, "worktree", "add", "-q", "--detach", worktree],
+        ] {
+            let git = CLIHookProcessRunner.run(
+                executablePath: "/usr/bin/git", arguments: args,
+                environment: ["HOME": root.path, "PATH": "/usr/bin:/bin", "GIT_CONFIG_NOSYSTEM": "1"],
+                timeout: Self.timeout
+            )
+            try #require(git.status == 0, Comment(rawValue: git.stderr))
+        }
+        let run = try runCLI(
+            arguments: ["agent", "list", "--repo", repo, "--json"],
+            extraEnvironment: ["GIT_DIR": other + "/.git"],
+            responses: ["agent.message.peers": ["peers": [peer(worktree), peer(other)]]]
+        )
+        try #require(run.result.status == 0, Comment(rawValue: run.result.stderr))
+        let rows = try #require(codexHookJSONObject(run.result.stdout)?["peers"] as? [[String: Any]])
+        #expect(rows.compactMap { $0["cwd"] as? String } == [worktree])
+        #expect(run.request("agent.message.send") == nil)
+    }
+
+    @Test func sessionTargetSendsOneGuardedMessageAndPreservesBody() throws {
+        let run = try runCLI(
+            arguments: ["agent", "message", "--session", Self.peerSession.uppercased(), "--", "--wake", "test"],
+            responses: ["agent.message.peers": ["peers": [peer("/tmp")]]]
+        )
+        try #require(run.result.status == 0, Comment(rawValue: run.result.stderr))
+        let params = try #require(run.request("agent.message.send")?["params"] as? [String: Any])
+        #expect(params["target"] as? String == Self.peerSurface)
+        #expect(params["expected_session_id"] as? String == Self.peerSession)
+        #expect(params["body"] as? String == "--wake test")
+        #expect(run.requests.filter { $0["method"] as? String == "agent.message.peers" }.count == 1)
+    }
+
+    @Test func invalidOrAmbiguousAgentAddressesNeverSend() throws {
+        for args in [
+            ["--session", Self.peerSession, "test"],
+            ["--session", "wrong", "test"],
+            ["--session", Self.peerSession, "--reply-to", "msg-0", "test"],
+            ["surface:4", "--wake", "test"],
+        ] {
+            let run = try runCLI(
+                arguments: ["agent", "message"] + args,
+                responses: ["agent.message.peers": ["peers": [peer("/tmp"), peer("/tmp")]]]
+            )
+            #expect(run.result.status != 0)
+            #expect(run.request("agent.message.send") == nil)
+        }
+    }
+
+    @Test func onlyIdleCodexGetsAFixedWakeAndNoPeerContent() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let codex = root.appendingPathComponent("codex")
+        let log = root.appendingPathComponent("args")
+        try "#!/bin/sh\nprintf '%s\\n' \"$@\" > \"$WAKE_LOG\"\nexit \"$WAKE_EXIT\"\n"
+            .write(to: codex, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: codex.path)
+        var receipt = Self.sendResult()
+        receipt["recipient_surface_id"] = Self.peerSurface
+        for (state, exitCode, outcome) in [
+            ("running", "0", "skipped"), ("needs_input", "0", "skipped"),
+            ("idle", "1", "unconfirmed"), ("idle", "0", "queued"),
+        ] {
+            let run = try runCLI(
+                arguments: ["agent", "message", "--session", Self.peerSession, "--wake", "--json", "private question"],
+                extraEnvironment: ["PATH": root.path, "WAKE_LOG": log.path, "WAKE_EXIT": exitCode],
+                responses: ["agent.message.peers": ["peers": [peer("/tmp", state: state)]], "agent.message.send": receipt]
+            )
+            try #require(run.result.status == 0, Comment(rawValue: run.result.stderr))
+            #expect(codexHookJSONObject(run.result.stdout)?["wake"] as? String == outcome)
+            #expect(run.requests.filter { $0["method"] as? String == "agent.message.send" }.count == 1)
+            if outcome == "skipped" {
+                #expect(!FileManager.default.fileExists(atPath: log.path))
+            } else {
+                let args = try String(contentsOf: log, encoding: .utf8).components(separatedBy: "\n")
+                #expect(Array(args.prefix(4)) == ["queue", "--thread", Self.peerSession, "--message"])
+                #expect(!args.contains("--resume"))
+                #expect(!args.joined().contains("private question"))
+                try FileManager.default.removeItem(at: log)
+            }
+        }
+    }
+
+    @Test func inboxIDNeverMarksAnUnrelatedMessageFromAnOlderServer() throws {
+        let run = try runCLI(
+            arguments: ["agent", "inbox", "--id", Self.peerSession, "--mark-read", "--json"],
+            responses: ["agent.message.list": ["messages": [["id": "other", "body": "unrelated"]]]]
+        )
+        let params = try #require(run.request("agent.message.list")?["params"] as? [String: Any])
+        #expect(params["id"] as? String == Self.peerSession)
+        #expect(run.result.status != 0)
+        #expect(!run.result.stdout.contains("unrelated"))
+        #expect(run.request("agent.message.mark_read") == nil)
+    }
+
     // MARK: - cmux agent message
 
     @Test func messageGoesThroughTheMessageChannelNotKeystrokes() throws {
@@ -215,6 +330,8 @@ struct CLIAgentMessageCommandTests {
         #expect(poll["register"] as? Bool == true)
         #expect(poll["mark_delivered_read"] as? Bool == true)
         let claim = try #require(run.request("agent.message.claim")?["params"] as? [String: Any])
+        #expect(claim["session_id"] as? String == "s-7")
+        #expect(poll["session_id"] as? String == "s-7")
         #expect(claim["via"] as? String == "claude.wake")
         #expect(claim["defer_delivery"] as? Bool == true)
         #expect((claim["poller_key"] as? String)?.isEmpty == false)
@@ -222,6 +339,7 @@ struct CLIAgentMessageCommandTests {
         #expect(ack["surface_id"] as? String == Self.callerSurfaceID)
         #expect(ack["poller_key"] as? String == claim["poller_key"] as? String)
         #expect(ack["lease_id"] as? String == "lease-1")
+        #expect(ack["session_id"] as? String == "s-7")
         #expect(ack["via"] as? String == "claude.wake")
         // The poll claims nothing; the deferred claim is followed by an ack
         // after the message is handed to Claude.
@@ -298,6 +416,7 @@ struct CLIAgentMessageCommandTests {
 
         #expect(run.result.status == 0, Comment(rawValue: run.result.stderr))
         let params = try #require(run.request("agent.message.claim")?["params"] as? [String: Any])
+        #expect(params["session_id"] as? String == "c-1")
         #expect(params["via"] as? String == "codex.stop")
         #expect(params["mark_delivered_read"] as? Bool == true)
         let output = try #require(codexHookJSONObject(run.result.stdout))

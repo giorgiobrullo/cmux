@@ -120,14 +120,14 @@ public enum ControlCommandExecutionPolicy: Sendable, Equatable {
         // census before teardown; wake shares the lane so both verbs route alike.
         "agent.hibernate",
         "agent.wake",
-        // Agent messages: store reads and appends with at most one
-        // main-actor hop for target resolution or the delivery hold.
+        // Agent messages: keep store and process probes off-main. The
+        // topology snapshot and identity recheck take short main-actor hops.
         "agent.message.send",
         "agent.message.list",
         "agent.message.claim",
         "agent.message.ack",
         "agent.message.mark_read",
-        "agent.message.poll", "agent.message.settings",
+        "agent.message.poll", "agent.message.settings", "agent.message.peers",
         // Chief: owner-actor reads and writes, the store's send, and at most
         // one main-actor hop for app state (`TerminalController+Chief`).
         // `chief.approve`, `chief.answer` and `chief.debug` answer only in DEBUG builds.

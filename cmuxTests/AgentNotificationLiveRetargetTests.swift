@@ -178,6 +178,46 @@ extension AgentNotificationRegressionTests {
     }
 
     @Test
+    func testAgentPeersExcludeBindingWithoutALiveOwningProcess() async throws {
+        let fixture = try makeLiveRetargetFixture()
+        defer { fixture.restore() }
+        let session = UUID().uuidString.lowercased()
+        let binding = SurfaceResumeBindingSnapshot(
+            kind: "codex",
+            command: "codex resume \(session)",
+            cwd: "/tmp",
+            checkpointId: session,
+            source: "agent-hook",
+            resumeEvidenceProvenance: "tui"
+        )
+        try #require(fixture.owningWorkspace.setSurfaceResumeBinding(binding, panelId: fixture.panelId))
+        fixture.owningWorkspace.setAgentLifecycle(key: "codex", panelId: fixture.panelId, lifecycle: .idle)
+
+        let response = await TerminalController.shared.agentMessageResponse(ControlRequest(
+            id: .string("stale-peer"),
+            method: "agent.message.peers",
+            params: [:]
+        ))
+        let envelope = try #require(JSONSerialization.jsonObject(with: Data(response.utf8)) as? [String: Any])
+        let result = try #require(envelope["result"] as? [String: Any], Comment(rawValue: response))
+        let peers = try #require(result["peers"] as? [[String: Any]])
+        #expect(!peers.contains { $0["session_id"] as? String == session })
+
+        let send = await TerminalController.shared.agentMessageResponse(ControlRequest(
+            id: .string("stale-peer-send"),
+            method: "agent.message.send",
+            params: [
+                "target": .string(fixture.panelId.uuidString),
+                "expected_session_id": .string(session),
+                "body": .string("must stay undelivered"),
+            ]
+        ))
+        let sendEnvelope = try #require(JSONSerialization.jsonObject(with: Data(send.utf8)) as? [String: Any])
+        let error = try #require(sendEnvelope["error"] as? [String: Any], Comment(rawValue: send))
+        #expect(error["code"] as? String == "peer_session_changed")
+    }
+
+    @Test
     func testRelayAgentMessageHandlersCannotChooseLocalSplit() async throws {
         let fixture = try makeLiveRetargetFixture()
         defer { fixture.restore() }

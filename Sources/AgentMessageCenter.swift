@@ -135,6 +135,7 @@ enum AgentMessageCenter {
             "sender_workspace_id": message.senderWorkspaceId ?? NSNull(),
             "recipient_surface_id": message.recipientSurfaceId,
             "recipient_workspace_id": message.recipientWorkspaceId ?? NSNull(),
+            "recipient_session_id": message.recipientSessionID?.uuidString.lowercased() ?? NSNull(),
             "body": message.body,
             "created_at": message.createdAt.timeIntervalSince1970,
             "in_reply_to": message.inReplyTo ?? NSNull(),

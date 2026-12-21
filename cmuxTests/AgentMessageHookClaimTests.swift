@@ -156,6 +156,101 @@ struct AgentMessageHookClaimTests {
         #expect(AgentMessageCenter.store.message(id: queued.id)?.state == .queued)
     }
 
+    @Test(arguments: ["agent.message.peers", "agent.message.send"])
+    func remoteRelayCannotDiscoverOrTargetLocalPeers(method: String) async throws {
+        let surfaceID = UUID().uuidString
+        let request = ControlRequest(
+            id: .string("remote-peer"),
+            method: method,
+            params: [
+                WorkspaceRemoteRelayCommandRewriter.remoteWorkspaceIDKey: .string(UUID().uuidString),
+                "target": .string(surfaceID),
+                "expected_session_id": .string(UUID().uuidString),
+                "body": .string("must stay local"),
+            ]
+        )
+
+        let response = await TerminalController.shared.agentMessageResponse(request)
+
+        #expect(try decodeErrorCode(response) == "access_denied")
+        #expect(!response.contains(surfaceID))
+    }
+
+    @Test(arguments: ["agent.message.peers", "agent.message.send"])
+    func socketsFromOtherUsersCannotDiscoverOrTargetLocalPeers(method: String) async throws {
+        let request = ControlRequest(
+            id: .string("other-user"),
+            method: method,
+            params: [
+                "target": .string(UUID().uuidString),
+                "expected_session_id": .string(UUID().uuidString),
+                "body": .string("must stay local"),
+            ]
+        )
+
+        let response = await SocketCommandTaskPolicy.$peerHasSameUID.withValue(false) {
+            await TerminalController.shared.agentMessageResponse(request)
+        }
+
+        #expect(try decodeErrorCode(response) == "access_denied")
+    }
+
+    @Test
+    func sessionTargetMustBeAnExactSurfaceUUID() async throws {
+        let response = await TerminalController.shared.agentMessageResponse(ControlRequest(
+            id: .string("ambiguous-workspace"),
+            method: "agent.message.send",
+            params: [
+                "target": .string("working pane"),
+                "expected_session_id": .string(UUID().uuidString),
+                "body": .string("do not deliver this"),
+            ]
+        ))
+
+        #expect(try decodeErrorCode(response) == "invalid_params")
+    }
+
+    private func decodeErrorCode(_ response: String) throws -> String {
+        let envelope = try #require(JSONSerialization.jsonObject(with: Data(response.utf8)) as? [String: Any])
+        let error = try #require(envelope["error"] as? [String: Any], Comment(rawValue: response))
+        return try #require(error["code"] as? String)
+    }
+
+    @Test
+    func hookClaimRequiresMatchingSessionForPinnedMessages() async throws {
+        let surfaceID = UUID()
+        let sessionID = UUID()
+        let pinned = try AgentMessageCenter.store.append(AgentMessageDraft(
+            senderName: "test",
+            recipientSurfaceId: surfaceID.uuidString,
+            recipientSessionID: sessionID,
+            body: "one session only"
+        ))
+        for suppliedID in [nil, "invalid", UUID().uuidString] {
+            var params: [String: JSONValue] = ["surface_id": .string(surfaceID.uuidString)]
+            if let suppliedID { params["session_id"] = .string(suppliedID) }
+            let response = await TerminalController.shared.agentMessageResponse(ControlRequest(
+                id: .string("missed-pin"),
+                method: "agent.message.claim",
+                params: params
+            ))
+            let result = try decodeResult(response)
+            #expect((result["messages"] as? [[String: Any]])?.isEmpty == true)
+            #expect(AgentMessageCenter.store.message(id: pinned.id)?.state == .queued)
+        }
+        let response = await TerminalController.shared.agentMessageResponse(ControlRequest(
+            id: .string("matched-pin"),
+            method: "agent.message.claim",
+            params: [
+                "surface_id": .string(surfaceID.uuidString),
+                "session_id": .string(sessionID.uuidString.lowercased()),
+            ]
+        ))
+        let result = try decodeResult(response)
+        let messages = try #require(result["messages"] as? [[String: Any]])
+        #expect(messages.compactMap { $0["id"] as? String } == [pinned.id])
+    }
+
     private func appendMessage(to surfaceID: UUID, body: String) throws -> AgentMessage {
         try AgentMessageCenter.store.append(AgentMessageDraft(
             senderName: "test",

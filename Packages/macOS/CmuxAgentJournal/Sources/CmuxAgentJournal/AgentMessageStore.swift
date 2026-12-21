@@ -52,7 +52,7 @@ public struct AgentMessageDeferredLease: Sendable, Equatable {
 /// Concurrency: callers are socket handlers on arbitrary threads, so every
 /// method is synchronous and serialized by one lock around in-memory state and
 /// a short file append. Nothing waits inside the store: hooks poll with
-/// ``poll(recipientSurfaceId:pollerKey:register:)`` over short-lived socket
+/// ``poll(recipientSurfaceId:pollerKey:register:sessionID:)`` over short-lived socket
 /// connections, so an idle agent never holds a connection open.
 ///
 /// ```swift
@@ -91,9 +91,14 @@ public final class AgentMessageStore: @unchecked Sendable {
 
     struct DeferredLease {
         let surfaceId: String
-        let pollerKey: String
+        let poller: Poller
         let messageIDs: [String]
         let expiresAt: Date
+    }
+
+    struct Poller: Equatable {
+        let key: String
+        let sessionID: UUID?
     }
 
     let fileURL: URL?
@@ -113,7 +118,7 @@ public final class AgentMessageStore: @unchecked Sendable {
     var recordsSinceCompaction = 0
     /// The poller that owns each recipient surface's inbox. In memory only:
     /// after a restart the first poller to check in adopts the surface.
-    private var pollerBySurface: [String: String] = [:]
+    private var pollerBySurface: [String: Poller] = [:]
     /// Queued messages handed to a wake hook stay reserved until the hook
     /// acknowledges its short-lived lease or the lease expires.
     var deferredLeases: [String: DeferredLease] = [:]
@@ -176,6 +181,7 @@ public final class AgentMessageStore: @unchecked Sendable {
                 senderWorkspaceId: draft.senderWorkspaceId,
                 recipientSurfaceId: draft.recipientSurfaceId,
                 recipientWorkspaceId: draft.recipientWorkspaceId,
+                recipientSessionID: draft.recipientSessionID,
                 body: draft.body,
                 createdAt: now(),
                 inReplyTo: draft.inReplyTo
@@ -199,15 +205,20 @@ public final class AgentMessageStore: @unchecked Sendable {
         return message
     }
 
-    /// Marks every queued message for the recipient delivered and returns
+    /// Marks queued messages for the recipient surface and session delivered and returns
     /// them, oldest first. A message whose recipient is blocked fails
     /// instead, decided under the same lock that delivers it.
     @discardableResult
-    public func claimQueued(recipientSurfaceId: String, via: String) -> [AgentMessage] {
+    public func claimQueued(
+        recipientSurfaceId: String,
+        via: String,
+        sessionID: UUID? = nil
+    ) -> [AgentMessage] {
         beforeDeliveryLockForTesting?()
         return advance(
             where: {
                 $0.recipientSurfaceId == recipientSurfaceId
+                    && $0.acceptsSession(sessionID)
                     && $0.state == .queued
                     && !isDeferredMessageReserved($0.id)
             },
@@ -225,45 +236,40 @@ public final class AgentMessageStore: @unchecked Sendable {
         id leaseID: String,
         recipientSurfaceId: String,
         pollerKey: String,
-        via: String
+        via: String,
+        sessionID: UUID? = nil
     ) -> [AgentMessage] {
-        lock.lock()
-        pruneExpiredDeferredLeases()
-        guard let lease = deferredLeases[leaseID],
-              lease.surfaceId == recipientSurfaceId,
-              lease.pollerKey == pollerKey else {
-            lock.unlock()
-            return []
-        }
-        let messageIDs = Set(lease.messageIDs)
-        lock.unlock()
-        let delivered = advance(
-            where: { messageIDs.contains($0.id) && $0.recipientSurfaceId == recipientSurfaceId },
+        advance(
+            where: { $0.recipientSurfaceId == recipientSurfaceId && $0.acceptsSession(sessionID) },
             to: .delivered,
             via: via,
-            allowDeferredLease: true
+            acknowledging: (leaseID, recipientSurfaceId, Poller(key: pollerKey, sessionID: sessionID))
         )
-        lock.lock()
-        deferredLeases.removeValue(forKey: leaseID)
-        lock.unlock()
-        return delivered
     }
 
     /// Marks the given messages read. Unknown ids and messages already read
     /// are ignored.
     @discardableResult
-    public func markRead(ids: [String]) -> [AgentMessage] {
+    public func markRead(ids: [String], includeSessionPinned: Bool = true) -> [AgentMessage] {
         let wanted = Set(ids)
-        return advance(where: { wanted.contains($0.id) }, to: .read, via: nil)
+        return advance(
+            where: { wanted.contains($0.id) && (includeSessionPinned || $0.recipientSessionID == nil) },
+            to: .read,
+            via: nil
+        )
     }
 
     /// Marks the recipient's queued and delivered messages read. Called when
     /// the recipient or a human confirms the inbox contents.
     @discardableResult
-    public func markDeliveredRead(recipientSurfaceId: String) -> [AgentMessage] {
+    public func markDeliveredRead(
+        recipientSurfaceId: String,
+        includeSessionPinned: Bool = true
+    ) -> [AgentMessage] {
         advance(
             where: {
                 $0.recipientSurfaceId == recipientSurfaceId
+                    && (includeSessionPinned || $0.recipientSessionID == nil)
                     && ($0.state == .queued || $0.state == .delivered)
             },
             to: .read,
@@ -274,9 +280,16 @@ public final class AgentMessageStore: @unchecked Sendable {
     /// Marks only messages that were already delivered read. Hook delivery
     /// uses this before claiming newly queued messages.
     @discardableResult
-    public func markPreviouslyDeliveredRead(recipientSurfaceId: String) -> [AgentMessage] {
+    public func markPreviouslyDeliveredRead(
+        recipientSurfaceId: String,
+        sessionID: UUID? = nil
+    ) -> [AgentMessage] {
         advance(
-            where: { $0.recipientSurfaceId == recipientSurfaceId && $0.state == .delivered },
+            where: {
+                $0.recipientSurfaceId == recipientSurfaceId
+                    && $0.acceptsSession(sessionID)
+                    && $0.state == .delivered
+            },
             to: .read,
             via: nil
         )
@@ -301,21 +314,25 @@ public final class AgentMessageStore: @unchecked Sendable {
     /// Messages newest first, optionally filtered by recipient or sender
     /// surface and state.
     public func messages(
+        id messageID: String? = nil,
         surfaceId: String? = nil,
         states: Set<AgentMessageDeliveryState>? = nil,
-        limit: Int = 100
+        limit: Int = 100,
+        includeSessionPinned: Bool = true
     ) -> [AgentMessage] {
         lock.lock()
         defer { lock.unlock() }
         var result: [AgentMessage] = []
         for id in order.reversed() {
             guard result.count < max(limit, 0) else { break }
+            if let messageID, id != messageID { continue }
             guard let message = messagesById[id] else { continue }
             if let surfaceId,
                message.recipientSurfaceId != surfaceId,
                message.senderSurfaceId != surfaceId {
                 continue
             }
+            if !includeSessionPinned, message.recipientSessionID != nil { continue }
             if let states, !states.contains(message.state) { continue }
             result.append(message)
         }
@@ -331,7 +348,8 @@ public final class AgentMessageStore: @unchecked Sendable {
     public func deferredMessages(
         recipientSurfaceId: String,
         pollerKey: String,
-        limit: Int = 100
+        limit: Int = 100,
+        sessionID: UUID? = nil
     ) -> AgentMessageDeferredLease? {
         beforeDeliveryLockForTesting?()
         var failed: [AgentMessage] = []
@@ -339,13 +357,15 @@ public final class AgentMessageStore: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         pruneExpiredDeferredLeases()
-        guard pollerBySurface[recipientSurfaceId] == pollerKey else { return nil }
+        let poller = Poller(key: pollerKey, sessionID: sessionID)
+        guard pollerBySurface[recipientSurfaceId] == poller else { return nil }
         let reserved = Set(deferredLeases.values.filter { $0.surfaceId == recipientSurfaceId }.flatMap(\.messageIDs))
         var result: [AgentMessage] = []
         for id in order {
             guard result.count < max(limit, 0) else { break }
             guard let message = messagesById[id],
                   message.recipientSurfaceId == recipientSurfaceId,
+                  message.acceptsSession(sessionID),
                   message.state == .queued,
                   !reserved.contains(id) else { continue }
             if let block = blockLocked(recipientSurfaceId: message.recipientSurfaceId, recipientWorkspaceId: message.recipientWorkspaceId) {
@@ -360,7 +380,7 @@ public final class AgentMessageStore: @unchecked Sendable {
         let leaseID = makeId()
         deferredLeases[leaseID] = DeferredLease(
             surfaceId: recipientSurfaceId,
-            pollerKey: pollerKey,
+            poller: poller,
             messageIDs: result.map(\.id),
             expiresAt: now().addingTimeInterval(Self.deferredLeaseLifetime)
         )
@@ -374,20 +394,24 @@ public final class AgentMessageStore: @unchecked Sendable {
     /// Later checks from any other key report ``AgentMessagePollOutcome/superseded``,
     /// so an agent that starts a new hook every turn never has more than one
     /// claiming messages.
-    public func poll(recipientSurfaceId: String, pollerKey: String, register: Bool) -> AgentMessagePollOutcome {
+    public func poll(
+        recipientSurfaceId: String,
+        pollerKey: String,
+        register: Bool,
+        sessionID: UUID? = nil
+    ) -> AgentMessagePollOutcome {
         failBlockedQueued(recipientSurfaceId: recipientSurfaceId)
         lock.lock()
         defer { lock.unlock() }
         pruneExpiredDeferredLeases()
-        if register {
-            pollerBySurface[recipientSurfaceId] = pollerKey
-        } else if let owner = pollerBySurface[recipientSurfaceId], owner != pollerKey {
+        let poller = Poller(key: pollerKey, sessionID: sessionID)
+        if !register, let owner = pollerBySurface[recipientSurfaceId], owner != poller {
             return .superseded
-        } else {
-            pollerBySurface[recipientSurfaceId] = pollerKey
         }
+        pollerBySurface[recipientSurfaceId] = poller
         let queued = messagesById.values.filter {
             $0.recipientSurfaceId == recipientSurfaceId
+                && $0.acceptsSession(sessionID)
                 && $0.state == .queued
                 && !isDeferredMessageReserved($0.id)
         }.count
@@ -400,18 +424,33 @@ public final class AgentMessageStore: @unchecked Sendable {
         where matches: (AgentMessage) -> Bool,
         to state: AgentMessageDeliveryState,
         via: String?,
-        allowDeferredLease: Bool = false,
+        acknowledging leaseAck: (id: String, surfaceId: String, poller: Poller)? = nil,
         failingBlocked: Bool = false
     ) -> [AgentMessage] {
         var changed: [AgentMessage] = []
         var failed: [AgentMessage] = []
         lock.lock()
         pruneExpiredDeferredLeases()
+        let leasedIDs: Set<String>?
+        if let leaseAck {
+            guard let lease = deferredLeases[leaseAck.id],
+                  lease.surfaceId == leaseAck.surfaceId, lease.poller == leaseAck.poller else {
+                lock.unlock()
+                return []
+            }
+            // Validate and consume the lease in the same critical section
+            // that advances its messages. An expired lease cannot acknowledge
+            // a message another poller already reserved.
+            leasedIDs = Set(lease.messageIDs)
+            deferredLeases.removeValue(forKey: leaseAck.id)
+        } else {
+            leasedIDs = nil
+        }
         let at = now()
         for id in order {
             guard var message = messagesById[id],
                   matches(message),
-                  (allowDeferredLease || !isDeferredMessageReserved(id)),
+                  leasedIDs?.contains(id) ?? !isDeferredMessageReserved(id),
                   message.state.canAdvance(to: state) else { continue }
             if failingBlocked, let block = blockLocked(
                 recipientSurfaceId: message.recipientSurfaceId,

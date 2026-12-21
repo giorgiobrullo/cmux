@@ -64,6 +64,105 @@ struct AgentMessageStoreTests {
         #expect(store.hasQueued(recipientSurfaceId: "surface-c"))
     }
 
+    @Test("Session pins survive reopening alongside messages written without a pin")
+    func sessionPinSurvivesReopening() throws {
+        let url = temporaryFileURL()
+        defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+        let sessionID = UUID()
+        let otherSessionID = UUID()
+        let old: AgentMessage
+        let pinned: AgentMessage
+        do {
+            let store = AgentMessageStore(fileURL: url)
+            old = try store.append(draft(body: "any session on the surface"))
+            var pinnedDraft = draft(body: "one session")
+            pinnedDraft.recipientSessionID = sessionID
+            pinned = try store.append(pinnedDraft)
+        }
+        let reopened = AgentMessageStore(fileURL: url)
+        #expect(reopened.messages(id: old.id, limit: 1).map(\.id) == [old.id])
+        #expect(reopened.messages(id: pinned.id, includeSessionPinned: false).isEmpty)
+        let notice = [pinned].agentPromptText
+        #expect(notice.contains("cmux agent inbox --id \(pinned.id) --json"))
+        #expect(!notice.contains(pinned.body))
+        #expect(reopened.message(id: old.id)?.recipientSessionID == nil)
+        #expect(reopened.message(id: pinned.id)?.recipientSessionID == sessionID)
+        #expect(reopened.messages(limit: 1, includeSessionPinned: false).map(\.id) == [old.id])
+        #expect(reopened.markRead(ids: [pinned.id], includeSessionPinned: false).isEmpty)
+        #expect(reopened.claimQueued(recipientSurfaceId: "surface-b", via: "old hook").map(\.id) == [old.id])
+        #expect(reopened.claimQueued(
+            recipientSurfaceId: "surface-b",
+            via: "new session in the surface",
+            sessionID: otherSessionID
+        ).isEmpty)
+        #expect(reopened.message(id: pinned.id)?.state == .queued)
+        #expect(reopened.claimQueued(
+            recipientSurfaceId: "surface-b",
+            via: "correct session",
+            sessionID: sessionID
+        ).map(\.id) == [pinned.id])
+        #expect(reopened.markPreviouslyDeliveredRead(recipientSurfaceId: "surface-b").map(\.id) == [old.id])
+        #expect(reopened.message(id: pinned.id)?.state == .delivered)
+        #expect(reopened.markPreviouslyDeliveredRead(
+            recipientSurfaceId: "surface-b",
+            sessionID: sessionID
+        ).map(\.id) == [pinned.id])
+    }
+
+    @Test("Only the reserved surface, poller and session can acknowledge a deferred message")
+    func pinnedDeferredMessageRequiresMatchingLease() throws {
+        let surfaceID = "surface-b"
+        let store = AgentMessageStore(fileURL: nil)
+        let sessionID = UUID()
+        let otherSessionID = UUID()
+        var pinnedDraft = draft(to: surfaceID)
+        pinnedDraft.recipientSessionID = sessionID
+        let pinned = try store.append(pinnedDraft)
+
+        #expect(store.poll(recipientSurfaceId: surfaceID, pollerKey: "legacy", register: true) == .current(queued: 0))
+        #expect(store.deferredMessages(recipientSurfaceId: surfaceID, pollerKey: "legacy")?.messages.isEmpty == true)
+        #expect(store.poll(
+            recipientSurfaceId: surfaceID, pollerKey: "other", register: true, sessionID: otherSessionID
+        ) == .current(queued: 0))
+        #expect(store.deferredMessages(
+            recipientSurfaceId: surfaceID, pollerKey: "other", sessionID: otherSessionID
+        )?.messages.isEmpty == true)
+        #expect(store.deferredMessages(recipientSurfaceId: surfaceID, pollerKey: "other", sessionID: sessionID) == nil)
+
+        let pollerKey = "owner"
+        #expect(store.poll(
+            recipientSurfaceId: surfaceID, pollerKey: pollerKey, register: true, sessionID: sessionID
+        ) == .current(queued: 1))
+        let lease = try #require(store.deferredMessages(
+            recipientSurfaceId: surfaceID, pollerKey: pollerKey, sessionID: sessionID
+        ))
+        #expect(lease.messages.map(\.id) == [pinned.id])
+        #expect(store.claimQueued(recipientSurfaceId: surfaceID, via: "prompt", sessionID: sessionID).isEmpty)
+        #expect(store.message(id: pinned.id)?.state == .queued)
+
+        for mismatch: (surfaceID: String, key: String, sessionID: UUID?) in [
+            (surfaceID, pollerKey, nil),
+            (surfaceID, pollerKey, otherSessionID),
+            (surfaceID, "other", sessionID),
+            ("surface-c", pollerKey, sessionID),
+        ] {
+            #expect(store.acknowledgeDeferredLease(
+                id: lease.id,
+                recipientSurfaceId: mismatch.surfaceID,
+                pollerKey: mismatch.key,
+                via: "wake",
+                sessionID: mismatch.sessionID
+            ).isEmpty)
+        }
+        #expect(store.message(id: pinned.id)?.state == .queued)
+        #expect(store.acknowledgeDeferredLease(
+            id: lease.id, recipientSurfaceId: surfaceID, pollerKey: pollerKey, via: "wake", sessionID: sessionID
+        ).map(\.id) == [pinned.id])
+        #expect(store.acknowledgeDeferredLease(
+            id: lease.id, recipientSurfaceId: surfaceID, pollerKey: pollerKey, via: "wake", sessionID: sessionID
+        ).isEmpty)
+    }
+
     @Test("Delivered messages become read after the recipient's next turn; states never go back")
     func readAfterTurn() throws {
         let store = AgentMessageStore(fileURL: nil)

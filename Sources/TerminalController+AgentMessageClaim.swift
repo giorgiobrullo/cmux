@@ -6,7 +6,7 @@ import Foundation
 /// Claims queued agent messages after validating a supplied runtime owner.
 extension TerminalController {
     /// Used by synchronous hooks (prompt submit, Codex stop): hands over every
-    /// queued message for the caller's surface.
+    /// eligible queued message for the caller's surface and session.
     nonisolated func agentMessageClaim(
         params: [String: Any],
         deadline: ContinuousClock.Instant = .now.advanced(by: .seconds(2))
@@ -61,8 +61,9 @@ extension TerminalController {
             return .ok(["messages": [], "text": ""])
         }
         let store = AgentMessageCenter.store
+        let sessionID = Self.agentMessageHookSessionID(params: params)
         if params["mark_delivered_read"] as? Bool == true {
-            store.markPreviouslyDeliveredRead(recipientSurfaceId: surfaceId)
+            store.markPreviouslyDeliveredRead(recipientSurfaceId: surfaceId, sessionID: sessionID)
         }
         let via = Self.agentMessageTrimmed(params["via"]) ?? "hook"
         let messages: [AgentMessage]
@@ -72,14 +73,15 @@ extension TerminalController {
                   let deferred = store.deferredMessages(
                       recipientSurfaceId: surfaceId,
                       pollerKey: pollerKey,
-                      limit: .max
+                      limit: .max,
+                      sessionID: sessionID
                   ) else {
                 return .ok(["status": "superseded", "messages": [], "text": ""])
             }
             messages = deferred.messages
             leaseID = deferred.id.isEmpty ? nil : deferred.id
         } else {
-            messages = store.claimQueued(recipientSurfaceId: surfaceId, via: via)
+            messages = store.claimQueued(recipientSurfaceId: surfaceId, via: via, sessionID: sessionID)
         }
         var payload: [String: Any] = [
             "messages": messages.map(AgentMessageCenter.payload),

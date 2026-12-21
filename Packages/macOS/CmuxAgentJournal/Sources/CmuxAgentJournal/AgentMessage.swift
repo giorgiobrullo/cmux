@@ -48,6 +48,8 @@ public struct AgentMessage: Codable, Sendable, Equatable, Identifiable {
     public let senderWorkspaceId: String?
     public let recipientSurfaceId: String
     public let recipientWorkspaceId: String?
+    /// A specific native agent session authorized to claim this message from the surface.
+    public let recipientSessionID: UUID?
     public let body: String
     public let createdAt: Date
     public let inReplyTo: String?
@@ -68,6 +70,7 @@ public struct AgentMessage: Codable, Sendable, Equatable, Identifiable {
         senderWorkspaceId: String?,
         recipientSurfaceId: String,
         recipientWorkspaceId: String?,
+        recipientSessionID: UUID? = nil,
         body: String,
         createdAt: Date,
         inReplyTo: String?,
@@ -84,6 +87,7 @@ public struct AgentMessage: Codable, Sendable, Equatable, Identifiable {
         self.senderWorkspaceId = senderWorkspaceId
         self.recipientSurfaceId = recipientSurfaceId
         self.recipientWorkspaceId = recipientWorkspaceId
+        self.recipientSessionID = recipientSessionID
         self.body = body
         self.createdAt = createdAt
         self.inReplyTo = inReplyTo
@@ -92,6 +96,12 @@ public struct AgentMessage: Codable, Sendable, Equatable, Identifiable {
         self.deliveredVia = deliveredVia
         self.readAt = readAt
         self.failureReason = failureReason
+    }
+
+    /// Older messages, including records without the field, can reach any
+    /// session on their recipient surface.
+    func acceptsSession(_ sessionID: UUID?) -> Bool {
+        recipientSessionID == nil || recipientSessionID == sessionID
     }
 }
 
@@ -102,6 +112,8 @@ public struct AgentMessageDraft: Sendable, Equatable {
     public var senderWorkspaceId: String?
     public var recipientSurfaceId: String
     public var recipientWorkspaceId: String?
+    /// Optional native session to which delivery is restricted.
+    public var recipientSessionID: UUID?
     public var body: String
     public var threadId: String?
     public var inReplyTo: String?
@@ -112,6 +124,7 @@ public struct AgentMessageDraft: Sendable, Equatable {
         senderWorkspaceId: String? = nil,
         recipientSurfaceId: String,
         recipientWorkspaceId: String? = nil,
+        recipientSessionID: UUID? = nil,
         body: String,
         threadId: String? = nil,
         inReplyTo: String? = nil
@@ -121,6 +134,7 @@ public struct AgentMessageDraft: Sendable, Equatable {
         self.senderWorkspaceId = senderWorkspaceId
         self.recipientSurfaceId = recipientSurfaceId
         self.recipientWorkspaceId = recipientWorkspaceId
+        self.recipientSessionID = recipientSessionID
         self.body = body
         self.threadId = threadId
         self.inReplyTo = inReplyTo

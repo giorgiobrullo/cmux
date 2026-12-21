@@ -24,6 +24,8 @@ extension TerminalController {
             result = await agentMessageSend(params: params)
         case "agent.message.list":
             result = await agentMessageList(params: params)
+        case "agent.message.peers":
+            result = await agentMessagePeers(params: params)
         case "agent.message.claim":
             result = await agentMessageClaim(params: params)
         case "agent.message.ack":
@@ -53,6 +55,18 @@ extension TerminalController {
         let senderWorkspaceId = Self.agentMessageSurfaceUUID(params["sender_workspace_id"])
         let replyTo = Self.agentMessageTrimmed(params["reply_to"])
         let hasRelayProvenance = params[WorkspaceRemoteRelayCommandRewriter.remoteWorkspaceIDKey] != nil
+        let expectedSessionID: UUID?
+        if let rawSessionID = params["expected_session_id"] {
+            guard Self.agentMessageHasLocalPeerAccess(params: params) else {
+                return Self.agentMessagePeerAccessDenied()
+            }
+            guard let sessionID = Self.agentMessageSurfaceUUID(rawSessionID).flatMap(UUID.init(uuidString:)) else {
+                return Self.agentMessagePeerInvalidTarget()
+            }
+            expectedSessionID = sessionID
+        } else {
+            expectedSessionID = nil
+        }
         let relayOwnerWorkspaceID = Self.agentMessageSurfaceUUID(
             params[WorkspaceRemoteRelayCommandRewriter.remoteWorkspaceIDKey]
         ).flatMap(UUID.init(uuidString:))
@@ -68,7 +82,8 @@ extension TerminalController {
 
         let targetString: String
         if let replyTo {
-            guard let parent = store.message(id: replyTo) else {
+            guard let parent = store.message(id: replyTo),
+                  parent.recipientSessionID == nil || Self.agentMessageHasLocalPeerAccess(params: params) else {
                 return .err(code: "not_found", message: Self.agentMessageUnknownIdMessage(replyTo), data: nil)
             }
             guard let parentSender = parent.senderSurfaceId else {
@@ -97,7 +112,26 @@ extension TerminalController {
 
         let recipientAndTitle: (AgentMessageRecipient?, String?)
         do {
+            let sessionPeer: AgentMessagePeer?
+            if let expectedSessionID {
+                guard let surfaceID = UUID(uuidString: targetString) else {
+                    return Self.agentMessagePeerInvalidTarget()
+                }
+                let peers = try await agentMessageLivePeers(sessionID: expectedSessionID)
+                guard let peer = peers.first(where: { $0.sessionID == expectedSessionID && $0.recipient.surfaceId == surfaceID }) else {
+                    return Self.agentMessagePeerSessionChanged()
+                }
+                sessionPeer = peer
+            } else {
+                sessionPeer = nil
+            }
             recipientAndTitle = try await v2MainAsync { () -> (AgentMessageRecipient?, String?) in
+                let senderTitle = senderName.trimmingCharacters(in: .whitespaces).isEmpty
+                    ? self.agentMessageWorkspaceTitle(surfaceId: senderSurfaceId, workspaceId: senderWorkspaceId)
+                    : nil
+                if let sessionPeer {
+                    return (self.agentMessagePeerRecipient(confirming: sessionPeer), senderTitle)
+                }
                 let relaySurfaceIDs: Set<UUID>?
                 if let relayOwnerWorkspaceID, let relayConnectionID {
                     relaySurfaceIDs = self.remoteRelayAgentMessageSurfaceIDs(
@@ -115,9 +149,7 @@ extension TerminalController {
                         targetString,
                         allowedSurfaceIDs: relaySurfaceIDs
                     ),
-                    senderName.trimmingCharacters(in: .whitespaces).isEmpty
-                        ? self.agentMessageWorkspaceTitle(surfaceId: senderSurfaceId, workspaceId: senderWorkspaceId)
-                        : nil
+                    senderTitle
                 )
             }
         } catch {
@@ -125,6 +157,7 @@ extension TerminalController {
         }
         let (recipient, senderTitle) = recipientAndTitle
         guard let recipient else {
+            if expectedSessionID != nil { return Self.agentMessagePeerSessionChanged() }
             return .err(
                 code: "not_found",
                 message: String(
@@ -141,6 +174,7 @@ extension TerminalController {
             senderWorkspaceId: senderWorkspaceId,
             recipientSurfaceId: recipient.surfaceId.uuidString,
             recipientWorkspaceId: recipient.workspaceId.uuidString,
+            recipientSessionID: expectedSessionID,
             body: body,
             threadId: Self.agentMessageTrimmed(params["thread_id"]),
             inReplyTo: replyTo
@@ -238,7 +272,13 @@ extension TerminalController {
             states = Set(parsed)
         }
         let limit = min(max((params["limit"] as? Int) ?? 50, 1), 1_000)
-        let messages = AgentMessageCenter.store.messages(surfaceId: surfaceId, states: states, limit: limit)
+        let messages = AgentMessageCenter.store.messages(
+            id: params["id"] as? String,
+            surfaceId: surfaceId,
+            states: states,
+            limit: limit,
+            includeSessionPinned: Self.agentMessageHasLocalPeerAccess(params: params)
+        )
         return .ok(["messages": messages.map(AgentMessageCenter.payload)])
     }
 
@@ -253,7 +293,8 @@ extension TerminalController {
             id: leaseID,
             recipientSurfaceId: surfaceId,
             pollerKey: pollerKey,
-            via: via
+            via: via,
+            sessionID: Self.agentMessageHookSessionID(params: params)
         )
         return .ok([
             "status": "acknowledged",
@@ -268,13 +309,17 @@ extension TerminalController {
         if let id = Self.agentMessageTrimmed(params["id"]) {
             ids.append(id)
         }
+        let includeSessionPinned = Self.agentMessageHasLocalPeerAccess(params: params)
         let surfaceRead: [AgentMessage]
         if let surfaceId = Self.agentMessageSurfaceUUID(params["surface_id"]) {
-            surfaceRead = store.markDeliveredRead(recipientSurfaceId: surfaceId)
+            surfaceRead = store.markDeliveredRead(
+                recipientSurfaceId: surfaceId,
+                includeSessionPinned: includeSessionPinned
+            )
         } else {
             surfaceRead = []
         }
-        let read = store.markRead(ids: ids) + surfaceRead
+        let read = store.markRead(ids: ids, includeSessionPinned: includeSessionPinned) + surfaceRead
         return .ok(["read": read.map(\.id)])
     }
 
@@ -295,12 +340,13 @@ extension TerminalController {
         let pollerKey = Self.agentMessageTrimmed(params["poller_key"]) ?? surfaceId
         let register = params["register"] as? Bool == true
         let store = AgentMessageCenter.store
-        switch store.poll(recipientSurfaceId: surfaceId, pollerKey: pollerKey, register: register) {
+        let sessionID = Self.agentMessageHookSessionID(params: params)
+        switch store.poll(recipientSurfaceId: surfaceId, pollerKey: pollerKey, register: register, sessionID: sessionID) {
         case .superseded:
             return .ok(["status": "superseded"])
         case .current(let queued):
             if register, params["mark_delivered_read"] as? Bool == true {
-                store.markPreviouslyDeliveredRead(recipientSurfaceId: surfaceId)
+                store.markPreviouslyDeliveredRead(recipientSurfaceId: surfaceId, sessionID: sessionID)
             }
             let held: Bool
             if queued > 0 {
@@ -314,6 +360,16 @@ extension TerminalController {
             }
             return .ok(["status": "current", "queued": queued, "held": held])
         }
+    }
+
+    nonisolated static func agentMessageHookSessionID(params: [String: Any]) -> UUID? {
+        guard agentMessageHasLocalPeerAccess(params: params) else { return nil }
+        return agentMessageSurfaceUUID(params["session_id"]).flatMap(UUID.init(uuidString:))
+    }
+
+    nonisolated static func agentMessageHasLocalPeerAccess(params: [String: Any]) -> Bool {
+        params[WorkspaceRemoteRelayCommandRewriter.remoteWorkspaceIDKey] == nil
+            && SocketCommandTaskPolicy.peerHasSameUID != false
     }
 
     nonisolated static func agentMessageMainHopFailure(_ error: Error) -> V2CallResult {
@@ -417,7 +473,7 @@ extension TerminalController {
     }
 
     @MainActor
-    private func agentMessageRecipient(workspace: Workspace, surfaceId: UUID) -> AgentMessageRecipient {
+    func agentMessageRecipient(workspace: Workspace, surfaceId: UUID) -> AgentMessageRecipient {
         AgentMessageRecipient(
             surfaceId: surfaceId,
             workspaceId: workspace.id,
